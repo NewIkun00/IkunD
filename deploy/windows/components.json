@@ -1,0 +1,20 @@
+[
+  {
+    "name": "postgres",
+    "url": "https://get.enterprisedb.com/postgresql/postgresql-17.12-2-windows-x64-binaries.zip",
+    "hash": "520c8c6f19abb3b31fa83ec5e486e2f769eedd7593d94e60a7cda8a5bfb4df91",
+    "archive": "postgresql-17.12.zip"
+  },
+  {
+    "name": "seaweedfs",
+    "url": "https://github.com/seaweedfs/seaweedfs/releases/download/4.41/windows_amd64.zip",
+    "hash": "161e93cf7ad33f2a1130839ae0bfcd8bfd96fad0a761bdb5507d6085baa2c84b",
+    "archive": "seaweedfs-4.41.zip"
+  },
+  {
+    "name": "mailpit",
+    "url": "https://github.com/axllent/mailpit/releases/download/v1.31.0/mailpit-windows-amd64.zip",
+    "hash": "39b5f1b9a671a5f1738e3792e8495bef2fec8176b02ee1e22635626c5888c6e3",
+    "archive": "mailpit-1.31.0.zip"
+  }
+]

@@ -1,0 +1,9 @@
+**
+!packages/
+!packages/cloud/
+!packages/cloud/dist-standalone/
+!packages/cloud/dist-standalone/**
+!packages/cloud/LICENSE
+!packages/cloud/NOTICE
+!dist-cloud/
+!dist-cloud/**

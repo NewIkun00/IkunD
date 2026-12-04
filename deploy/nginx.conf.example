@@ -1,0 +1,32 @@
+# Place inside http {}, adapt domains, TLS and both paths before use.
+# Frontend assets may be on this machine while Node runs on another private host.
+map $http_upgrade $ikund_connection {
+    default upgrade;
+    '' close;
+}
+upstream ikund_api {
+    server 127.0.0.1:18787;
+}
+server {
+    listen 80;
+    server_name design.example.com;
+    client_max_body_size 256m;
+    root /srv/ikund/dist-cloud;
+
+    location /assets/ { try_files $uri =404; expires 1h; }
+    location /brand/ { try_files $uri =404; expires 1h; }
+
+    # Keep HTML routing, authentication, APIs and sockets in the backend.
+    # This preserves the portal/editor choice, CSP, public-link policy and community metadata.
+    location / {
+        proxy_pass http://ikund_api;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $ikund_connection;
+        proxy_read_timeout 3600s;
+        proxy_buffering off;
+    }
+}

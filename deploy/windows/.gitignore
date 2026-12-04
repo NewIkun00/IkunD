@@ -1,0 +1,8 @@
+secrets/
+data/
+logs/
+run/
+downloads/
+tools/
+app/
+init-storage.mjs
