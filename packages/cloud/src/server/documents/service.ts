@@ -49,8 +49,12 @@ import type { ObjectStore } from '#cloud/server/objects'
 import type { CloudPolicy } from '#cloud/server/policy/policy'
 import { storageLimitReached } from '#cloud/server/policy/storage'
 import { createStorageQuotaService, StorageQuotaExceededError } from '#cloud/server/quota'
+import { WorkspaceForbiddenError, WorkspaceNotFoundError } from '#cloud/server/workspaces/members'
+import { requireWorkspaceFolder } from '#cloud/server/workspaces/organization'
 import { isEmptyObject } from 'es-toolkit'
 import type { Kysely } from 'kysely'
+
+import { createDocumentThumbnail } from './thumbnail'
 
 export type DocumentServiceOptions = {
   policy?: CloudPolicy
@@ -161,6 +165,7 @@ export function createDocumentService(
 
   return {
     libraries,
+    thumbnail: createDocumentThumbnail(database, objects),
     async cleanupExpiredUploads(now = new Date()): Promise<number> {
       const result = await cleanup.cleanupExpiredUploads({
         batchSize: 100,
@@ -309,12 +314,29 @@ export function createDocumentService(
         throw new StorageQuotaExceededError('The owner holds their whole storage allowance')
       }
       const documentId = input.id ?? crypto.randomUUID()
-      const inserted = await insertDocument(database, {
-        id: documentId,
-        workspaceId,
-        name: input.name,
-        kind: input.kind,
-        createdBy: userId
+      const inserted = await database.transaction().execute(async (tx) => {
+        if (input.folderId) {
+          try {
+            await requireWorkspaceFolder(tx, userId, workspaceId, input.folderId)
+          } catch (error) {
+            if (error instanceof WorkspaceNotFoundError) throw new DocumentNotFoundError()
+            if (error instanceof WorkspaceForbiddenError) throw new DocumentForbiddenError()
+            throw error
+          }
+        }
+        const value = await insertDocument(tx, {
+          id: documentId,
+          workspaceId,
+          name: input.name,
+          kind: input.kind,
+          createdBy: userId
+        })
+        if (value && input.folderId)
+          await tx
+            .insertInto('documentFolder')
+            .values({ documentId, folderId: input.folderId })
+            .execute()
+        return value
       })
       // Another create for the same id can land between the check above and this one.
       if (!inserted && !(await holdsDocumentId(database, workspaceId, documentId))) {

@@ -1,7 +1,7 @@
 {
-  "newStoredDocument": "新建文档",
-  "emptyStorageWorkspace": "暂无已存储的文档。",
-  "loadingDocuments": "正在加载文档…",
+  "newStoredDocument": "新建页面",
+  "emptyStorageWorkspace": "暂无已存储的页面。",
+  "loadingDocuments": "正在加载页面…",
   "workspace": "存储工作区",
   "openWorkspace": "打开工作区",
   "loadingWorkspace": "正在加载存储工作区…",

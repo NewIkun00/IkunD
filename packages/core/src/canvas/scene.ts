@@ -10,6 +10,7 @@ import { clipsChildren, isLayerContainer } from '@open-pencil/scene-graph/node-d
 import { nodeOrientationMatrix, projectedNode } from '#core/geometry'
 import { drawnLayerBlurReach, mapVisualBounds } from '#core/geometry/render-bounds'
 import { fontManager } from '#core/text/font/manager'
+import { editsVectorLayer } from '#core/vector/edit-paths'
 
 import { needsIsolatedBlendLayer } from './blend/modes'
 import { withNodeLayer } from './blend/node-layer'
@@ -394,7 +395,7 @@ function drawsNode(graph: SceneGraph, node: SceneNode, overlays: RenderOverlays)
   )
     return false
   return (
-    overlays.nodeEditState?.nodeId !== node.id &&
+    !editsVectorLayer(overlays.nodeEditState, node.id) &&
     !overlays.playIslands?.has(node.id) &&
     !heldBackByMotion(node, overlays)
   )

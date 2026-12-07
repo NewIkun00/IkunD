@@ -62,7 +62,7 @@ const REFERENCE_TOKENS: Readonly<Record<AccentTheme, Readonly<Record<DerivedToke
     '--color-accent': '#2563EB',
     '--color-panel-focus': '#2563EB',
     '--color-panel-selected': '#2563EB',
-    '--color-panel-selected-muted': '#E5E7EB',
+    '--color-panel-selected-muted': '#E5F4FF',
     '--color-primary': '#1D4ED8'
   }
 }
@@ -87,7 +87,7 @@ const INK = parseColor('#1F2328')
  */
 const TEXT_SURFACES: Readonly<Record<AccentTheme, readonly Color[]>> = {
   dark: ['#2A2A2A', '#242424', '#353535', '#383838'].map((hex) => parseColor(hex)),
-  light: ['#FFFFFF', '#F7F8FA', '#EEF1F5', '#F0F1F3'].map((hex) => parseColor(hex))
+  light: ['#FFFFFF', '#FAFAFA', '#F5F5F5', '#F5F5F5'].map((hex) => parseColor(hex))
 }
 
 export interface AccentPalette {

@@ -30,6 +30,17 @@ const documentResultSchema = v.object({ document: documentSummarySchema })
 
 /** Documents: listing and creating them, Trash, downloads, uploads, and their images. */
 export const documentsContract = {
+  thumbnail: route
+    .meta(at('GET', '/documents/{documentId}/thumbnails/{revisionId}'))
+    .input(
+      v.object({
+        params: v.object({
+          ...documentParamsSchema.entries,
+          revisionId: v.pipe(v.string(), v.uuid())
+        })
+      })
+    )
+    .output(v.object({ image: v.nullable(v.string()) })),
   listShared: route
     .meta(openapi({ method: 'GET', path: '/shared-documents' }))
     .output(v.object({ documents: v.array(sharedDocumentSchema) })),

@@ -1,4 +1,4 @@
-import { opacityFromBuffer, type Editor } from '@open-pencil/core'
+import { isVectorEditShape, opacityFromBuffer, type Editor } from '@open-pencil/core'
 import { generatedFrameText } from '@open-pencil/scene-graph/generated'
 import { randomHex } from '@open-pencil/std/random'
 
@@ -43,12 +43,12 @@ export function createEditorKeyActions({ editor, runCommand }: EditorKeyActionsO
       editor.penCommit(false)
       return
     }
-    const node = editor.getSelectedNode()
-    // Figma opens a selected vector's path, as a double-click does.
-    if (node?.type === 'VECTOR') {
-      editor.enterNodeEditMode(node.id)
+    const paths = editor.getSelectedNodes().filter(isVectorEditShape)
+    if (paths.length > 0) {
+      editor.enterNodeEditMode(paths.map((node) => node.id))
       return
     }
+    const node = editor.getSelectedNode()
     // A sticky note opens its body and a connector its label, all of it selected, keeping the
     // note or connector selected.
     const text = (node && generatedFrameText(editor.graph, node)) ?? node

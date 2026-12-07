@@ -53,6 +53,14 @@ function permissionRole(permission: string): WorkspaceRole {
   if (permission === 'develop') return 'developer'
   return 'viewer'
 }
+const roleDescription = computed(() => {
+  if (role.value === 'admin') return t.value.roleAdminDescription
+  if (role.value === 'editor')
+    return a.team ? t.value.roleTeamEditorDescription : t.value.rolePageEditorDescription
+  return role.value === 'developer'
+    ? t.value.roleDeveloperDescription
+    : t.value.roleViewerDescription
+})
 const roleLabel = (value: string) =>
   options.value.find((item) => item.value === value)?.label ?? t.value.roleViewer
 const pending = computed(() => (a.document ? a.invitations : (a.membership?.invitations ?? [])))
@@ -111,6 +119,16 @@ async function confirm() {
             /><AppButton type="submit" color="primary" variant="solid" :loading="busy">{{
               t.invite
             }}</AppButton>
+          </div>
+          <div
+            class="rounded-lg border border-border bg-panel-secondary p-3 text-xs leading-relaxed"
+          >
+            <p class="font-medium">{{ t.permissionsTitle }}</p>
+            <p class="mt-1">{{ roleDescription }}</p>
+            <p class="mt-2 text-muted">
+              {{ a.team ? t.teamPermissionScope : t.pagePermissionScope }}
+            </p>
+            <p class="mt-2 text-muted">{{ t.permissionCombinedHint }}</p>
           </div>
           <p class="text-2xs leading-relaxed text-muted">{{ t.inviteHint }}</p>
           <p class="text-2xs leading-relaxed text-muted">{{ t.roleHint }}</p>

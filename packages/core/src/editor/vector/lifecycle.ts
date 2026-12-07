@@ -1,3 +1,5 @@
+import { uniq } from 'es-toolkit'
+
 import type { SceneGraph } from '@open-pencil/scene-graph'
 import { getWorldMatrix } from '@open-pencil/scene-graph/coordinate'
 import { cloneVectorNetwork } from '@open-pencil/scene-graph/copy'
@@ -10,157 +12,231 @@ import {
 import { getNodeEditCapability } from '#core/editor/capabilities'
 import type { EditorContext } from '#core/editor/types'
 import { vectorChangesFromPagePath } from '#core/vector'
+import { editedLayerNetwork, editsVectorLayer, mergeEditedPaths } from '#core/vector/edit-paths'
 
 import { createVectorEditHistory } from './history'
 import { getLiveNetwork, setNodeEditNetwork } from './network'
+import { layersInPaintOrder } from './order'
+import { editableVectorNetwork, isVectorEditShape } from './shapes'
 import type {
   NodeEditExitOptions,
+  NodeEditLayer,
   NodeEditOptions,
   NodeEditState,
   VectorEditActionDeps
 } from './types'
 
-// Always read ctx.graph at call time: opening a file swaps the graph
-// instance (editor.replaceGraph), so a captured reference goes stale.
-//
-// Edit-state geometry lives in page-absolute space, mapped through the node's
-// full world matrix so nested, rotated, and flipped nodes edit correctly.
 export function createVectorEditLifecycle(ctx: EditorContext, actions: VectorEditActionDeps) {
-  function getNodeEditState() {
-    return ctx.state.nodeEditState
-  }
-
-  /** The document the open path belongs to; a session never commits into another one. */
   let sessionGraph: SceneGraph | null = null
-
-  // A path whose layer is gone, by undo, a script, or another document, has nothing to edit.
+  let committing = false
+  const getNodeEditState = () => ctx.state.nodeEditState
+  const idsOf = (es: NodeEditState) => es.nodeIds ?? [es.nodeId]
   const close = () => {
     ctx.state.nodeEditState = null
     sessionGraph = null
     ctx.state.snapGuides = []
     ctx.requestRender()
   }
-  ctx.onEditorEvent('node:deleted', (id) => {
-    if (ctx.state.nodeEditState?.nodeId === id) close()
-  })
-  ctx.onEditorEvent('graph:replaced', () => {
-    if (ctx.state.nodeEditState) close()
-  })
-  // Figma desktop 126: selecting another layer, such as in the layers panel, leaves vector edit
-  // mode and keeps what was edited.
-  ctx.onEditorEvent('selection:changed', (selectedIds) => {
-    const es = ctx.state.nodeEditState
-    if (!es || selectedIds.includes(es.nodeId)) return
-    // Replacing the document clears the selection before it says so: drop the path, not commit it.
-    if (ctx.graph !== sessionGraph) close()
-    // A path the host keeps open keeps its layer selected while its page is shown; switching to
-    // another page ends it, as the layer is no longer on the canvas.
-    else if (es.keepOpen && ctx.graph.pageOf(es.nodeId) === ctx.state.currentPageId)
-      actions.select([es.nodeId])
-    else exitNodeEditMode(true, { release: true })
-  })
 
-  /** Takes the layer's path as the one committed, which the next change starts from. */
-  function takeLayerAsCommitted(es: NodeEditState): boolean {
-    const layer = ctx.graph.getNode(es.nodeId)
-    if (layer?.type !== 'VECTOR' || !layer.vectorNetwork) return false
-    es.origNetwork = cloneVectorNetwork(layer.vectorNetwork)
-    es.origBounds = { x: layer.x, y: layer.y, width: layer.width, height: layer.height }
-    es.origAbsNetwork = transformVectorNetwork(
-      getWorldMatrix(layer, ctx.graph),
-      layer.vectorNetwork
-    )
+  function snapshot(nodeId: string): NodeEditLayer | null {
+    const node = ctx.graph.getNode(nodeId)
+    if (!node || !isVectorEditShape(node)) return null
+    if (node.parentId && slotScope(ctx.graph, node.parentId).kind === 'locked') return null
+    if (!getNodeEditCapability(ctx.graph, nodeId).editable) return null
+    const network = editableVectorNetwork(node, ctx.getRenderer())
+    if (!network || !network.vertices.length) return null
+    return {
+      nodeId,
+      origNetwork: cloneVectorNetwork(network),
+      origBounds: { x: node.x, y: node.y, width: node.width, height: node.height },
+      origAbsNetwork: transformVectorNetwork(getWorldMatrix(node, ctx.graph), network)
+    }
+  }
+
+  /** Refreshes every layer together after a history step, preserving the session's membership. */
+  function refresh(es: NodeEditState): boolean {
+    const layers = idsOf(es).flatMap((id) => {
+      const layer = snapshot(id)
+      return layer ? [layer] : []
+    })
+    const first = layers[0]
+    if (!first) {
+      close()
+      return false
+    }
+    es.nodeId = first.nodeId
+    es.origNetwork = first.origNetwork
+    es.origBounds = first.origBounds
+    es.layers = es.nodeIds ? layers : undefined
+    es.origAbsNetwork = es.nodeIds
+      ? mergeEditedPaths(
+          layers.map((layer) => ({ nodeId: layer.nodeId, network: layer.origAbsNetwork }))
+        )
+      : cloneVectorNetwork(first.origAbsNetwork)
+    setNodeEditNetwork(es, es.origAbsNetwork)
     return true
   }
 
   function commitNodeEditChanges(es: NodeEditState) {
     es.changeStart = null
-    const node = ctx.graph.getNode(es.nodeId)
-    if (node?.type !== 'VECTOR') return
-
-    // Session geometry only changes through explicit edits, so an exact
-    // comparison detects a no-op session — skip it to keep undo clean.
-    if (vectorNetworksEqual(getLiveNetwork(es), es.origAbsNetwork)) return
-
-    const changes = vectorChangesFromPagePath(ctx.graph, node, getLiveNetwork(es))
-    if (!changes) return
-    actions.updateNodeWithUndo(node.id, changes, 'Edit vector')
-    takeLayerAsCommitted(es)
+    const live = getLiveNetwork(es)
+    if (vectorNetworksEqual(live, es.origAbsNetwork)) return
+    const layers = es.layers ?? [
+      {
+        nodeId: es.nodeId,
+        origNetwork: es.origNetwork,
+        origBounds: es.origBounds,
+        origAbsNetwork: es.origAbsNetwork
+      }
+    ]
+    committing = true
+    try {
+      ctx.undo.runBatch(es.nodeIds ? 'Edit vectors' : 'Edit vector', () => {
+        const empty: string[] = []
+        for (const layer of layers) {
+          const node = ctx.graph.getNode(layer.nodeId)
+          if (!node || !isVectorEditShape(node)) continue
+          const network = es.nodeIds ? editedLayerNetwork(live, layer.nodeId) : live
+          if (vectorNetworksEqual(network, layer.origAbsNetwork)) continue
+          if (!network.vertices.length) {
+            empty.push(node.id)
+            continue
+          }
+          const changes = vectorChangesFromPagePath(ctx.graph, node, network)
+          if (!changes) continue
+          actions.updateNodeWithUndo(
+            node.id,
+            {
+              ...changes,
+              ...(node.type === 'VECTOR' ? {} : { type: 'VECTOR', cornerRadius: 0 })
+            },
+            'Edit vector'
+          )
+        }
+        if (empty.length) {
+          actions.deleteNodes(empty, new Set(idsOf(es).filter((id) => !empty.includes(id))))
+        }
+      })
+      refresh(es)
+    } finally {
+      committing = false
+    }
     ctx.requestRender()
   }
 
   const history = createVectorEditHistory(ctx, commitNodeEditChanges)
 
-  // Undo and redo change the layer, and the path open on it shows what they made of it. Indices
-  // may no longer exist there, so nothing stays selected in it.
-  ctx.onEditorEvent('node:updated', (id, changes) => {
-    const es = ctx.state.nodeEditState
-    if (es?.nodeId !== id || !ctx.undo.isReplaying || !('vectorNetwork' in changes)) return
-    if (!takeLayerAsCommitted(es)) return
-    setNodeEditNetwork(es, es.origAbsNetwork)
+  ctx.onEditorEvent('node:deleted', (id) => {
+    const es = getNodeEditState()
+    if (!es || committing || !editsVectorLayer(es, id)) return
+    if (ctx.undo.isReplaying) refresh(es)
+    else exitNodeEditMode(true, { release: true })
+  })
+  ctx.onEditorEvent('graph:replaced', () => {
+    if (getNodeEditState()) close()
+  })
+  ctx.onEditorEvent('selection:changed', (selected) => {
+    const es = getNodeEditState()
+    if (!es || committing || selected.some((id) => editsVectorLayer(es, id))) return
+    if (ctx.graph !== sessionGraph) close()
+    else if (es.keepOpen && ctx.graph.pageOf(es.nodeId) === ctx.state.currentPageId) {
+      actions.select(idsOf(es).filter((id) => ctx.graph.getNode(id)))
+    } else exitNodeEditMode(true, { release: true })
+  })
+  const replayedLayer = (id: string) => {
+    const es = getNodeEditState()
+    if (!es || !ctx.undo.isReplaying || !editsVectorLayer(es, id) || !refresh(es)) return
     es.selectedVertexIndices = new Set()
     es.selectedSegmentIndices = new Set()
     es.selectedRegions = new Set()
     es.selectedHandles = new Set()
     es.hoveredHandleInfo = null
     ctx.requestRender()
+  }
+  ctx.onEditorEvent('node:updated', (id, changes) => {
+    if ('vectorNetwork' in changes) replayedLayer(id)
   })
+  ctx.onEditorEvent('node:created', (node) => replayedLayer(node.id))
 
-  /**
-   * Opening and leaving a path are undo steps, as in Figma: undo past a session's first change
-   * leaves it, and undo after leaving opens the path again. A path the host keeps open is the
-   * host's to open and end, so it records neither.
-   */
-  function recordSession(label: string, nodeId: string, opens: boolean, options: NodeEditOptions) {
+  function sameSession(ids: readonly string[]) {
+    const es = getNodeEditState()
+    const current = es && idsOf(es)
+    return Boolean(
+      current && current.length === ids.length && ids.every((id) => current.includes(id))
+    )
+  }
+  function recordSession(
+    label: string,
+    ids: readonly string[],
+    opens: boolean,
+    options: NodeEditOptions
+  ) {
     if (options.keepOpen || ctx.undo.isReplaying) return
     const open = () => {
-      if (ctx.state.nodeEditState?.nodeId !== nodeId) openSession(nodeId, options)
+      if (!sameSession(ids)) openSession(ids, options, ids)
     }
     const leave = () => {
-      if (ctx.state.nodeEditState?.nodeId === nodeId) close()
+      if (sameSession(ids)) close()
     }
     ctx.undo.push({ label, forward: opens ? open : leave, inverse: opens ? leave : open })
   }
-
-  function enterNodeEditMode(nodeId: string, options: NodeEditOptions = {}) {
-    if (openSession(nodeId, options)) recordSession('Enter path', nodeId, true, options)
+  function enterNodeEditMode(nodeIds: string | readonly string[], options: NodeEditOptions = {}) {
+    const ids = uniq(typeof nodeIds === 'string' ? [nodeIds] : [...nodeIds])
+    if (openSession(ids, options)) {
+      const es = getNodeEditState()
+      if (es) recordSession('Enter path', [...idsOf(es)], true, options)
+    }
   }
-
-  function openSession(nodeId: string, options: NodeEditOptions): boolean {
-    const node = ctx.graph.getNode(nodeId)
-    if (node?.type !== 'VECTOR' || !node.vectorNetwork) return false
-    // A vector inside an instance draws its component's path, so Figma does not open it.
-    if (node.parentId && slotScope(ctx.graph, node.parentId).kind === 'locked') return false
-    // A library's own layers change in the library, not in a document that uses them.
-    if (!getNodeEditCapability(ctx.graph, nodeId).editable) return false
-    // The path already open stays as edited; another one is committed before this one opens.
-    const open = ctx.state.nodeEditState
-    if (open?.nodeId === nodeId) return false
-    // A path the host keeps open stays the one being edited until the host releases it.
-    if (open?.keepOpen) return false
+  function openSession(
+    ids: readonly string[],
+    options: NodeEditOptions,
+    membership?: readonly string[]
+  ): boolean {
+    const layers = layersInPaintOrder(
+      ctx.graph,
+      ids.flatMap((id) => {
+        const layer = snapshot(id)
+        return layer ? [layer] : []
+      })
+    )
+    const first = layers[0]
+    if (!first) return false
+    const actual = layers.map((layer) => layer.nodeId)
+    const open = getNodeEditState()
+    if (sameSession(membership ?? actual) || open?.keepOpen) return false
     if (open) exitNodeEditMode(true)
-    // A pen path in progress, maybe continuing this very layer, is committed before the session
-    // takes the layer's geometry as its starting point.
     if (ctx.state.penState) actions.penCommit(false)
-    // The layer as it stands now, with what the pen just committed.
-    const layer = ctx.graph.getNode(nodeId)
-    if (layer?.type !== 'VECTOR' || !layer.vectorNetwork) return false
-
-    const world = getWorldMatrix(layer, ctx.graph)
-    const absNetwork = transformVectorNetwork(world, layer.vectorNetwork)
-
-    ctx.state.snapGuides = []
+    // A pen commit can change the selected path, so take its geometry after settling it.
+    const settled = actual.flatMap((id) => {
+      const layer = snapshot(id)
+      return layer ? [layer] : []
+    })
+    const initial = settled[0]
+    if (!initial) return false
+    const multiple = (membership?.length ?? settled.length) > 1
+    const network = multiple
+      ? mergeEditedPaths(
+          settled.map((layer) => ({ nodeId: layer.nodeId, network: layer.origAbsNetwork }))
+        )
+      : initial.origAbsNetwork
     sessionGraph = ctx.graph
+    ctx.state.snapGuides = []
     ctx.state.nodeEditState = {
-      nodeId,
+      nodeId: initial.nodeId,
+      ...(multiple
+        ? {
+            nodeIds: membership ? [...membership] : settled.map((layer) => layer.nodeId),
+            layers: settled
+          }
+        : {}),
       keepOpen: options.keepOpen ?? false,
       showHandles: options.showHandles ?? 'near-selection',
-      origNetwork: cloneVectorNetwork(layer.vectorNetwork),
-      origBounds: { x: layer.x, y: layer.y, width: layer.width, height: layer.height },
-      origAbsNetwork: cloneVectorNetwork(absNetwork),
-      vertices: absNetwork.vertices,
-      segments: absNetwork.segments,
-      regions: absNetwork.regions,
+      origNetwork: initial.origNetwork,
+      origBounds: initial.origBounds,
+      origAbsNetwork: cloneVectorNetwork(network),
+      vertices: network.vertices,
+      segments: network.segments,
+      regions: network.regions,
       changeStart: null,
       selectedVertexIndices: new Set(),
       selectedSegmentIndices: new Set(),
@@ -170,55 +246,35 @@ export function createVectorEditLifecycle(ctx: EditorContext, actions: VectorEdi
       hoveredRegion: null,
       selectedRegions: new Set()
     }
-
-    actions.select([nodeId])
+    actions.select(settled.map((layer) => layer.nodeId))
     ctx.requestRender()
     return true
   }
-
-  /**
-   * Leaves vector edit mode, keeping the edit or putting the path back. A path the host keeps open
-   * stays open unless `release` is given.
-   */
   function exitNodeEditMode(commit: boolean, options: NodeEditExitOptions = {}) {
     const es = getNodeEditState()
     if (!es || (es.keepOpen && !options.release)) return
-    ctx.state.snapGuides = []
-    ctx.requestRender()
-
-    const node = ctx.graph.getNode(es.nodeId)
-    if (node?.type !== 'VECTOR') {
-      ctx.state.nodeEditState = null
-      sessionGraph = null
-      ctx.requestRender()
-      return
+    const ids = [...idsOf(es)]
+    if (!ctx.undo.isReplaying) {
+      if (commit) commitNodeEditChanges(es)
+      else {
+        for (const layer of es.layers ?? [
+          {
+            nodeId: es.nodeId,
+            origNetwork: es.origNetwork,
+            origBounds: es.origBounds,
+            origAbsNetwork: es.origAbsNetwork
+          }
+        ]) {
+          if (ctx.graph.getNode(layer.nodeId)?.type !== 'VECTOR') continue
+          ctx.graph.updateNode(layer.nodeId, {
+            ...layer.origBounds,
+            vectorNetwork: cloneVectorNetwork(layer.origNetwork)
+          })
+        }
+      }
     }
-
-    // Undo and redo leave the layer as their step had it, with nothing to commit or put back.
-    const replaying = ctx.undo.isReplaying
-    if (commit && !replaying) {
-      commitNodeEditChanges(es)
-    } else if (!replaying) {
-      ctx.graph.updateNode(es.nodeId, {
-        x: es.origBounds.x,
-        y: es.origBounds.y,
-        width: es.origBounds.width,
-        height: es.origBounds.height,
-        vectorNetwork: cloneVectorNetwork(es.origNetwork)
-      })
-      ctx.requestRender()
-    }
-
-    ctx.state.nodeEditState = null
-    sessionGraph = null
-    recordSession('Leave path', es.nodeId, false, es)
+    close()
+    recordSession('Leave path', ids, false, es)
   }
-
-  return {
-    getNodeEditState,
-    commitNodeEditChanges,
-    enterNodeEditMode,
-    exitNodeEditMode,
-    history
-  }
+  return { getNodeEditState, commitNodeEditChanges, enterNodeEditMode, exitNodeEditMode, history }
 }

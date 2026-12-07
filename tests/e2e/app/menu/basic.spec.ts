@@ -1,17 +1,18 @@
 import { expect, test, useEditorSetup } from '#tests/e2e/fixtures'
-import { openAppMenu } from '#tests/helpers/menu'
+import { expandAppMenu, openAppMenu } from '#tests/helpers/menu'
 
 const editor = useEditorSetup()
 
-test('menu bar is visible in browser mode', async () => {
+test('menu bar can be expanded in browser mode', async () => {
+  await expandAppMenu(editor.page)
   const menubar = editor.page.locator('[role="menubar"]')
   await expect(menubar).toBeVisible()
 })
 
-test('menu bar has all top-level menus', async () => {
-  const triggers = editor.page.locator('[role="menubar"] [role="menuitem"]')
-  const labels = await triggers.allTextContents()
-  expect(labels).toEqual(['File', 'Edit', 'View', 'Object', 'Text', 'Arrange'])
+test('the last menu remains reachable when the bar overflows', async () => {
+  const menu = await openAppMenu(editor.page, 'Help')
+  await expect(menu).toBeVisible()
+  await editor.page.keyboard.press('Escape')
 })
 
 test('File menu opens and shows items', async () => {

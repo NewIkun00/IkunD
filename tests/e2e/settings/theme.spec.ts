@@ -139,3 +139,21 @@ test('Escape during the first custom accent drag keeps the preset chosen', async
   await expect(green).toBeChecked()
   await expect(page.getByTestId('settings-accent-custom')).toHaveAttribute('aria-pressed', 'false')
 })
+
+test('an old dark preference upgrades to light and stays light after reload', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('theme-upgrade-fixture')) {
+      localStorage.setItem('open-pencil:theme', 'dark')
+      sessionStorage.setItem('theme-upgrade-fixture', '1')
+    }
+  })
+  const canvas = new CanvasHelper(page)
+  await page.goto('/?test')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await canvas.waitForInit()
+  await page.reload()
+  await canvas.waitForInit()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  canvas.assertNoErrors()
+})

@@ -55,7 +55,7 @@ function changeProfile(mode: 'assign' | 'convert') {
 </script>
 
 <template>
-  <PanelSection :label="panels.document" data-test-id="document-section">
+  <PanelSection :default-open="false" :label="panels.document" data-test-id="document-section">
     <PanelFieldGroup :label="panels.compression">
       <AppSelect
         v-model="compression"

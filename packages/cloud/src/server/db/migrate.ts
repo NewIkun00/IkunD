@@ -27,6 +27,7 @@ import * as dailyActivity from './migrations/023_daily_activity'
 import * as documentLibraries from './migrations/024_document_libraries'
 import * as documentLicensing from './migrations/025_document_licensing'
 import * as developerRoles from './migrations/026_developer_roles'
+import * as workspaceFolders from './migrations/027_workspace_folders'
 import type { CloudDatabase } from './tables'
 
 /**
@@ -63,7 +64,8 @@ const migrations: Record<string, CloudMigration> = {
   '023_daily_activity': dailyActivity,
   '024_document_libraries': documentLibraries,
   '025_document_licensing': documentLicensing,
-  '026_developer_roles': developerRoles
+  '026_developer_roles': developerRoles,
+  '027_workspace_folders': workspaceFolders
 }
 
 /** Cloud's migrations, in order. */

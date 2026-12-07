@@ -272,7 +272,10 @@ export {
   type WorkspaceMember,
   type WorkspaceMembers,
   type WorkspaceRole,
-  type WorkspaceSummary
+  type WorkspaceSummary,
+  type WorkspaceFolder,
+  type WorkspaceOrganization,
+  type CreateFolderInput
 } from './workspaces'
 export {
   CLOUD_COMMUNITY_PATH,

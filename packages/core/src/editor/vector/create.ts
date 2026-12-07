@@ -7,7 +7,7 @@ import { createVectorEditSelectionActions } from './selection'
 import type { VectorEditActionDeps } from './types'
 
 /**
- * Vector edit mode: a VECTOR layer's path edited point by point. Opening it, each change, and
+ * Vector edit mode: a basic shape or vector layer's path edited point by point. Opening it, each change, and
  * leaving it are steps of the document's undo history, as in Figma.
  */
 export function createVectorEditActions(ctx: EditorContext, actions: VectorEditActionDeps) {

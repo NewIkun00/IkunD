@@ -23,6 +23,7 @@ const { read, write } = tokenRoutes
 type TokenRoutesOf<Contract> = Partial<Record<keyof Contract & string, TokenRoute>>
 
 export const documentTokenRoutes = {
+  thumbnail: read.document,
   listShared: read.account,
   listTrash: read.account,
   restore: write.document,
@@ -96,6 +97,11 @@ export const sharingTokenRoutes = {
 } satisfies TokenRoutesOf<typeof sharingContract>
 
 export const workspaceTokenRoutes = {
+  organization: read.workspace,
+  createFolder: write.workspace,
+  renameFolder: write.workspace,
+  removeFolder: write.workspace,
+  placeDocument: write.workspace,
   list: read.grant,
   create: write.personal,
   get: read.workspace,

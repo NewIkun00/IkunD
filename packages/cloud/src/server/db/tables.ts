@@ -522,7 +522,19 @@ export interface InvitationSendTable {
   sentAt: TimestampColumn
 }
 
+export interface WorkspaceFolderTable {
+  id: string
+  workspaceId: string
+  parentId: string | null
+  kind: 'project' | 'folder'
+  name: string
+  createdAt: TimestampColumn
+  updatedAt: TimestampColumn
+}
+
 export interface CloudDatabase extends UsageTables {
+  workspaceFolder: WorkspaceFolderTable
+  documentFolder: { documentId: string; folderId: string }
   account: Account
   session: Session
   twoFactor: TwoFactorTable

@@ -47,6 +47,13 @@ export function createDocumentProcedures(service: DocumentService) {
     .use(grantReach(documentTokenRoutes))
     .use(documentErrors)
   return documents.router({
+    thumbnail: documents.thumbnail.handler(async ({ context, input }) => ({
+      image: await service.thumbnail(
+        context.actor.userId,
+        input.params.documentId,
+        input.params.revisionId
+      )
+    })),
     listShared: documents.listShared.handler(async ({ context }) => ({
       documents: await service.listShared(context.actor.userId)
     })),

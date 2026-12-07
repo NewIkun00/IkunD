@@ -59,6 +59,35 @@ export function createWorkspaceProcedures(services: {
     .use(grantReach(workspaceTokenRoutes))
     .use(workspaceErrors)
   return routes.router({
+    organization: routes.organization.handler(({ context, input }) =>
+      workspaces.organization(context.actor.userId, input.params.workspaceId)
+    ),
+    createFolder: routes.createFolder.handler(async ({ context, input }) => ({
+      folder: await workspaces.createFolder(
+        context.actor.userId,
+        input.params.workspaceId,
+        input.body
+      )
+    })),
+    renameFolder: routes.renameFolder.handler(({ context, input }) =>
+      workspaces.renameFolder(
+        context.actor.userId,
+        input.params.workspaceId,
+        input.params.folderId,
+        input.body.name
+      )
+    ),
+    removeFolder: routes.removeFolder.handler(({ context, input }) =>
+      workspaces.removeFolder(context.actor.userId, input.params.workspaceId, input.params.folderId)
+    ),
+    placeDocument: routes.placeDocument.handler(({ context, input }) =>
+      workspaces.placeDocument(
+        context.actor.userId,
+        input.params.workspaceId,
+        input.params.documentId,
+        input.body.folderId
+      )
+    ),
     list: routes.list.handler(async ({ context }) => {
       const { userId, grant } = context.actor
       const listed = await workspaces.list(userId)

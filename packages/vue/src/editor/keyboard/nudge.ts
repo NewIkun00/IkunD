@@ -54,6 +54,30 @@ export function bindNudgeKeys(
     if (overlayHoldsKeys(e, overlays)) return
 
     const [x, y] = delta
+    const edit = store.state.nodeEditState
+    if (edit) {
+      e.preventDefault()
+      // An open path owns the arrows, even when no points are selected.
+      if (profile.pathEdits !== 'all') return
+      const indices = new Set(edit.selectedVertexIndices)
+      for (const index of edit.selectedSegmentIndices) {
+        const segment = edit.segments[index]
+        if (segment) {
+          indices.add(segment.start)
+          indices.add(segment.end)
+        }
+      }
+      if (!indices.size) return
+      store.nodeEditPushHistory()
+      const step = e.shiftKey ? 10 : 1
+      for (const index of indices) {
+        const vertex = edit.vertices[index]
+        if (vertex)
+          edit.vertices[index] = { ...vertex, x: vertex.x + x * step, y: vertex.y + y * step }
+      }
+      store.requestRepaint()
+      return
+    }
     if (e.shiftKey && profile.snapGrid > 1) {
       const nudge = gridNudge(selectionOrigin(store), { x, y }, profile.snapGrid)
       store.nudgeSelected(nudge.x, nudge.y)

@@ -30,6 +30,7 @@ function services() {
       }
     },
     documents: {
+      thumbnail: async () => null,
       libraries: {
         list: async () => [],
         download: notUsed,
@@ -160,6 +161,11 @@ function services() {
       revokeInvitation: async () => undefined
     },
     workspaces: {
+      organization: async () => ({ folders: [], placements: [] }),
+      createFolder: notUsed,
+      renameFolder: notUsed,
+      removeFolder: notUsed,
+      placeDocument: notUsed,
       list: async () => [],
       get: async () => undefined,
       create: async () => {

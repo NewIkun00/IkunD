@@ -113,11 +113,16 @@ export function useWorkbench() {
       selectTeam(team.id)
     })
   }
-  async function createDocument(name: string, kind: DocumentKind) {
+  async function createDocument(name: string, kind: DocumentKind, folderId?: string) {
     const team = selected.value
     if (!team || !canCreate.value) return false
     return mutate(async () => {
-      const file = await api.createDocument(team.id, { id: crypto.randomUUID(), name, kind })
+      const file = await api.createDocument(team.id, {
+        id: crypto.randomUUID(),
+        name,
+        kind,
+        ...(folderId ? { folderId } : {})
+      })
       globalThis.location.assign('/documents/' + file.id)
     })
   }

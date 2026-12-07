@@ -5,6 +5,14 @@ import type { NodeEditOverlayState } from '#core/canvas/overlays/node-edit'
 import type { UpdateNodeWithUndo } from '#core/editor/shapes/pen/draw'
 import type { ShownHandles, VectorHandleField } from '#core/vector/handle-selection'
 
+/** The committed geometry of one layer in a multiple-path editing session. */
+export interface NodeEditLayer {
+  nodeId: string
+  origNetwork: VectorNetwork
+  origBounds: Rect
+  origAbsNetwork: VectorNetwork
+}
+
 /** How a host opens a path for editing. */
 export interface NodeEditOptions {
   /**
@@ -33,6 +41,7 @@ export interface NodeEditExitOptions {
  * through the `NodeEditOverlayState` fields.
  */
 export interface NodeEditState extends NodeEditOverlayState {
+  layers?: NodeEditLayer[]
   /** Whether the host keeps the path open (`NodeEditOptions.keepOpen`). */
   keepOpen: boolean
   origNetwork: VectorNetwork
@@ -67,5 +76,6 @@ export interface VectorEditActionDeps {
   updateNodeWithUndo: UpdateNodeWithUndo
   select: (ids: string[]) => void
   deleteSelected: () => void
+  deleteNodes: (ids: Iterable<string>, nextSelection?: ReadonlySet<string>) => void
   penCommit: (closed: boolean) => void
 }

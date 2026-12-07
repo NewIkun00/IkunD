@@ -5,7 +5,7 @@ import ChatPanel from '@/components/chat/ChatPanel.vue'
 import IconButton from '@/components/ui/button/IconButton.vue'
 
 /**
- * The AI chat over the canvas while it is shown alone, as on a board: the same chat the right
+ * The AI chat over the canvas while it is shown alone, as on a board: the same chat the left
  * panel holds once the panels are open.
  */
 const emit = defineEmits<{ close: [] }>()

@@ -16,7 +16,7 @@ const THEMES: AccentTheme[] = ['dark', 'light']
 /** The panel, secondary panel, hovered row, and field in each theme, which primary text sits on. */
 const TEXT_SURFACES: Record<AccentTheme, string[]> = {
   dark: ['#2A2A2A', '#242424', '#353535', '#383838'],
-  light: ['#FFFFFF', '#F7F8FA', '#EEF1F5', '#F0F1F3']
+  light: ['#FFFFFF', '#FAFAFA', '#F5F5F5', '#F5F5F5']
 }
 
 function primaryOnPanel(tokens: Record<string, string>, theme: AccentTheme): number {
@@ -44,7 +44,7 @@ describe('deriveAccentPalette', () => {
       '--color-accent': '#2563EB',
       '--color-panel-focus': '#2563EB',
       '--color-panel-selected': '#2563EB',
-      '--color-panel-selected-muted': '#E5E7EB',
+      '--color-panel-selected-muted': '#E5F4FF',
       '--color-primary': '#1D4ED8',
       '--color-on-accent': '#FFFFFF',
       '--color-on-primary': '#FFFFFF'

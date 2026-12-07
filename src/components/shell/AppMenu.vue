@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { templateRef } from '@vueuse/core'
+import { onClickOutside, templateRef, useEventListener } from '@vueuse/core'
 import {
   MenubarCheckboxItem,
   MenubarContent,
@@ -13,7 +13,7 @@ import {
   MenubarSubTrigger,
   MenubarTrigger
 } from 'reka-ui'
-import { shallowRef, useTemplateRef, watch } from 'vue'
+import { ref, shallowRef, useTemplateRef, watch } from 'vue'
 import IconChevronRight from '~icons/lucide/chevron-right'
 
 import type { MenuEntry } from '@open-pencil/vue/editor/menu-model'
@@ -21,7 +21,6 @@ import { useMessages } from '@open-pencil/vue/i18n'
 import { vTestId } from '@open-pencil/vue/testing'
 
 import { useEditorStore } from '@/app/editor/active-store'
-import { openSettingsDialog } from '@/app/settings/dialog'
 import { useAppMenu } from '@/app/shell/menu/app-menu'
 import { useDocumentNameRename } from '@/app/shell/menu/document-name'
 import {
@@ -38,8 +37,6 @@ import {
 } from '@/app/shell/menu/entry'
 import { appMenuShortcutLabel } from '@/app/shell/menu/shortcut'
 import { animationsEnabled } from '@/app/shell/motion'
-import { resolvedAppTheme } from '@/app/shell/theme'
-import BrandMark from '@/components/brand/BrandMark.vue'
 import { CloudDocumentStatusHost, CloudReportButton } from '@/components/cloud/integration'
 import IconButton from '@/components/ui/button/IconButton.vue'
 import { useScrollOverflow } from '@/components/ui/list/useScrollOverflow'
@@ -59,7 +56,18 @@ watch(nameInput, (input) => {
 })
 
 const t = useMessages('menu')
-const settings = useMessages('settings')
+const menuExpanded = ref(false)
+const menuRoot = useTemplateRef<HTMLElement>('menuRoot')
+onClickOutside(
+  menuRoot,
+  () => {
+    menuExpanded.value = false
+  },
+  { ignore: ['[role="menu"]'] }
+)
+useEventListener(window, 'keydown', (event) => {
+  if (event.code === 'Escape') menuExpanded.value = false
+})
 
 const { topMenus } = useAppMenu()
 const menuCls = useMenuUI()
@@ -91,14 +99,18 @@ function runChosenAction() {
 </script>
 
 <template>
-  <div class="shrink-0 border-b border-border">
-    <div class="flex items-center gap-2 px-2 py-1.5">
-      <BrandMark
-        data-test-id="app-logo"
-        variant="app-icon"
-        :appearance="resolvedAppTheme"
-        class="size-6"
-      />
+  <div ref="menuRoot" class="relative z-20 shrink-0 border-b border-border">
+    <div class="flex h-14 items-center gap-1 px-2">
+      <IconButton
+        v-if="!IS_TAURI"
+        :label="t.file"
+        :active="menuExpanded"
+        toggle
+        :aria-expanded="menuExpanded"
+        aria-controls="editor-file-menu"
+        @click="menuExpanded = !menuExpanded"
+        ><icon-lucide-menu class="size-4"
+      /></IconButton>
       <input
         v-if="editingName"
         ref="nameInput"
@@ -118,13 +130,6 @@ function runChosenAction() {
       <CloudDocumentStatusHost />
       <CloudReportButton />
       <IconButton
-        :label="settings.title"
-        data-test-id="app-settings-trigger"
-        @click="openSettingsDialog()"
-      >
-        <icon-lucide-settings class="size-3.5" />
-      </IconButton>
-      <IconButton
         :label="`${t.toggleUI} (${appMenuShortcutLabel('toggle-ui')})`"
         data-test-id="app-toggle-ui"
         @click="store.state.showUI = !store.state.showUI"
@@ -132,7 +137,12 @@ function runChosenAction() {
         <icon-lucide-sidebar class="size-3.5" />
       </IconButton>
     </div>
-    <div v-if="!IS_TAURI" class="flex items-center px-1 pb-1">
+    <div
+      v-if="!IS_TAURI"
+      v-show="menuExpanded"
+      id="editor-file-menu"
+      class="absolute inset-s-0 top-full z-30 flex w-full items-center rounded-b-lg border border-border bg-panel px-1 py-1 shadow-lg"
+    >
       <div
         ref="menubar"
         class="scrollbar-none min-w-0 flex-1 overflow-x-auto ltr:data-overflow-end:mask-r-from-[calc(100%-2rem)] ltr:data-overflow-start:mask-l-from-[calc(100%-2rem)] rtl:data-overflow-end:mask-l-from-[calc(100%-2rem)] rtl:data-overflow-start:mask-r-from-[calc(100%-2rem)]"

@@ -22,6 +22,9 @@ export function createDocumentRequests(
   sharing: CloudContractClient['sharing']
 ) {
   return {
+    async getDocumentThumbnail(documentId: string, revisionId: string): Promise<string | null> {
+      return (await contract.thumbnail({ params: { documentId, revisionId } })).image
+    },
     async getUserProfile(documentId: string, userId: string): Promise<CloudUserProfile | null> {
       return (await sharing.userProfile({ params: { documentId, userId } })).user
     },

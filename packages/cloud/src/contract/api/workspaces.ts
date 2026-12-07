@@ -6,6 +6,9 @@ import { billingTokenSchema } from '../billing'
 import { accountEntitlementsResponseSchema, workspaceEntitlementsSchema } from '../entitlements'
 import { createServicesTokenSchema, servicesTokenSchema } from '../services'
 import {
+  createFolderSchema,
+  workspaceFolderSchema,
+  workspaceOrganizationSchema,
   createdWorkspaceInvitationSchema,
   createWorkspaceInvitationSchema,
   createWorkspaceSchema,
@@ -28,6 +31,46 @@ const workspaceResultSchema = v.object({ workspace: workspaceSummarySchema })
 
 /** Workspaces, their members and invitations, and what their plans give them. */
 export const workspacesContract = {
+  organization: route
+    .meta(at('GET', '/workspaces/{workspaceId}/organization'))
+    .input(v.object({ params: workspaceParamsSchema }))
+    .output(workspaceOrganizationSchema),
+  createFolder: route
+    .meta(at('POST', '/workspaces/{workspaceId}/folders', { successStatus: 201 }))
+    .input(v.object({ params: workspaceParamsSchema, body: createFolderSchema }))
+    .output(v.object({ folder: workspaceFolderSchema })),
+  renameFolder: route
+    .meta(at('PATCH', '/workspaces/{workspaceId}/folders/{folderId}'))
+    .input(
+      v.object({
+        params: v.object({
+          ...workspaceParamsSchema.entries,
+          folderId: v.pipe(v.string(), v.uuid())
+        }),
+        body: updateWorkspaceSchema
+      })
+    ),
+  removeFolder: route
+    .meta(at('DELETE', '/workspaces/{workspaceId}/folders/{folderId}', { successStatus: 204 }))
+    .input(
+      v.object({
+        params: v.object({
+          ...workspaceParamsSchema.entries,
+          folderId: v.pipe(v.string(), v.uuid())
+        })
+      })
+    ),
+  placeDocument: route
+    .meta(at('PUT', '/workspaces/{workspaceId}/placements/{documentId}', { successStatus: 204 }))
+    .input(
+      v.object({
+        params: v.object({
+          ...workspaceParamsSchema.entries,
+          documentId: v.pipe(v.string(), v.uuid())
+        }),
+        body: v.object({ folderId: v.nullable(v.pipe(v.string(), v.uuid())) })
+      })
+    ),
   list: route.meta(at('GET', '/workspaces')).output(workspaceListSchema),
   create: route
     .meta(at('POST', '/workspaces', { successStatus: 201 }))

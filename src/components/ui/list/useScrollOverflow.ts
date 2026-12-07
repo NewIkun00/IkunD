@@ -4,7 +4,7 @@ import {
   useResizeObserver,
   useScroll
 } from '@vueuse/core'
-import { computed, ref, toValue, type MaybeRefOrGetter, type ShallowRef } from 'vue'
+import { computed, onScopeDispose, ref, toValue, type MaybeRefOrGetter, type ShallowRef } from 'vue'
 
 /** How close to an end counts as having reached it. */
 const EDGE_TOLERANCE_PX = 8
@@ -34,13 +34,26 @@ export function useScrollOverflow(
     const element = scroller.value
     overflowing.value = !!element && element.scrollWidth > element.clientWidth
   }
-  useResizeObserver(scroller, remeasure)
+  // Measuring updates reactive edge affordances, which can resize the observed row.
+  // Apply those changes in the next frame, outside ResizeObserver's delivery loop.
+  let frame: number | undefined
+  function scheduleMeasure() {
+    if (frame !== undefined) return
+    frame = requestAnimationFrame(() => {
+      frame = undefined
+      remeasure()
+    })
+  }
+  onScopeDispose(() => {
+    if (frame !== undefined) cancelAnimationFrame(frame)
+  })
+  useResizeObserver(scroller, scheduleMeasure)
   const content = () => {
     const element = scroller.value?.firstElementChild
     return element instanceof HTMLElement ? element : null
   }
-  useResizeObserver(content, remeasure)
-  useMutationObserver(content, remeasure, { childList: true })
+  useResizeObserver(content, scheduleMeasure)
+  useMutationObserver(content, scheduleMeasure, { childList: true })
 
   const overflowStart = computed(() => !arrivedState.left)
   const overflowEnd = computed(() => !arrivedState.right)

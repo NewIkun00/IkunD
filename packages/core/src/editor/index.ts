@@ -4,6 +4,7 @@ export {
   ReadOnlyLibraryDefinitionError
 } from './capabilities'
 export type { NodeEditCapability } from './capabilities'
+export { isVectorEditShape } from './vector/shapes'
 export {
   FixedLayersError,
   MoveOnlyLayersError,

@@ -397,7 +397,13 @@ export function handlePenNodeEditDown(
       return
     }
     // The pen commits the open path before it continues from the point.
-    if (isEndpoint(vi, es.segments)) editor.penResumeFromEndpoint(es.nodeId, vi)
+    if (isEndpoint(vi, es.segments)) {
+      const nodeId = es.vertices[vi].editNodeId ?? es.nodeId
+      const localIndex = es.nodeIds
+        ? es.vertices.slice(0, vi).filter((vertex) => vertex.editNodeId === nodeId).length
+        : vi
+      editor.penResumeFromEndpoint(nodeId, localIndex)
+    }
     return
   }
 

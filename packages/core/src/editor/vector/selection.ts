@@ -86,9 +86,9 @@ export function createVectorEditSelectionActions(
     if (live.vertices.length === 0) {
       // The layer of a path the host keeps open stays, so its last points do too.
       if (es.keepOpen) return
-      const { nodeId } = es
+      const nodeIds = es.nodeIds ?? [es.nodeId]
       exitNodeEditMode(true)
-      actions.select([nodeId])
+      actions.select([...nodeIds])
       actions.deleteSelected()
       return
     }

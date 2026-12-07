@@ -6,17 +6,15 @@ import { computed, watchEffect } from 'vue'
 import { resolveEditorProfile } from '@open-pencil/core'
 import { useMessages } from '@open-pencil/vue/i18n'
 
+import { leftPanelTab } from '@/app/ai/chat/panel'
 import { useAIChat } from '@/app/ai/chat/use'
 import { useCloudInspection, isVersionHistoryOpen } from '@/app/cloud/integration'
 import { useEditorStore } from '@/app/editor/active-store'
-import { countIssues } from '@/app/editor/design-check/issues'
-import ChatPanel from '@/components/chat/ChatPanel.vue'
 import { CloudVersionHistory } from '@/components/cloud/integration'
 import propertiesTabsTheme from '@/theme/panel/properties-tabs'
 
 import CodePanel from './CodePanel.vue'
 import CommentsPanel from './comments/CommentsPanel.vue'
-import DesignCheckPanel from './design-check/DesignCheckPanel.vue'
 import DesignPanel from './DesignPanel.vue'
 import ZoomDropdown from './editor/ZoomDropdown.vue'
 import MotionPanel from './motion/panel/MotionPanel.vue'
@@ -26,7 +24,6 @@ const propertiesTabs = tv(propertiesTabsTheme)
 
 const { activeTab } = useAIChat()
 const panels = useMessages('panels')
-const checkMessages = useMessages('design-check')
 const slideMessages = useMessages('slides')
 const motionMessages = useMessages('panels/motion')
 const store = useEditorStore()
@@ -44,19 +41,20 @@ const lints = computed(() => resolveEditorProfile(store.state).lint)
 const animates = computed(() => resolveEditorProfile(store.state).filmstrip)
 // A board opened on the Lint tab, or a design on the Animate tab, shows Design instead.
 watchEffect(() => {
+  // Older internal callers that request the AI tab now open the left sidebar.
+  if (activeTab.value === 'ai') {
+    leftPanelTab.value = 'ai'
+    activeTab.value = 'design'
+  }
+  if (activeTab.value === 'lint') {
+    leftPanelTab.value = 'lint'
+    activeTab.value = 'design'
+  }
   if (activeTab.value === 'code' && !canInspect.value) activeTab.value = 'design'
-  if (!lints.value && activeTab.value === 'lint') activeTab.value = 'design'
+  if (!lints.value && leftPanelTab.value === 'lint') leftPanelTab.value = 'file'
   if (!animates.value && activeTab.value === 'animate') activeTab.value = 'design'
   // A deck animates on its Animate tab, which takes Motion's place.
   if (animates.value && activeTab.value === 'motion') activeTab.value = 'design'
-})
-
-/** Errors and warnings on the current page; suggestions do not earn an indicator. */
-const problemCount = computed(() => {
-  const snapshot = store.designCheck.snapshot.value
-  if (!snapshot || snapshot.pageId !== store.state.currentPageId) return null
-  const counts = countIssues(snapshot.issues)
-  return { total: counts.error + counts.warning, severity: counts.error > 0 ? 'error' : 'warning' }
 })
 </script>
 
@@ -108,29 +106,6 @@ const problemCount = computed(() => {
           <icon-lucide-code :class="tabStyles.icon()" aria-hidden="true" />
           <span :class="tabStyles.label()">{{ panels.code }}</span>
         </TabsTrigger>
-        <TabsTrigger value="ai" data-test-id="properties-tab-ai" :class="tabStyles.trigger()">
-          <icon-lucide-sparkles :class="tabStyles.icon()" aria-hidden="true" />
-          <span :class="tabStyles.label()">{{ panels.ai }}</span>
-        </TabsTrigger>
-        <TabsTrigger
-          v-if="lints"
-          value="lint"
-          data-test-id="properties-tab-lint"
-          :aria-label="
-            problemCount?.total
-              ? `${checkMessages.tab}, ${checkMessages.tabCount({ count: problemCount.total })}`
-              : checkMessages.tab
-          "
-          :class="tabStyles.trigger()"
-        >
-          <!-- Errors and warnings tint the icon, which costs no room in a full row. -->
-          <icon-lucide-list-checks
-            :data-severity="problemCount?.total ? problemCount.severity : undefined"
-            :class="tabStyles.icon()"
-            aria-hidden="true"
-          />
-          <span :class="tabStyles.label()">{{ checkMessages.tab }}</span>
-        </TabsTrigger>
         <ZoomDropdown v-if="activeTab === 'design'" />
       </TabsList>
 
@@ -168,24 +143,6 @@ const problemCount = computed(() => {
         :hidden="activeTab !== 'code'"
       >
         <CodePanel :active="activeTab === 'code'" />
-      </TabsContent>
-
-      <TabsContent
-        value="lint"
-        class="flex min-h-0 flex-1 flex-col"
-        :force-mount="true"
-        :hidden="activeTab !== 'lint'"
-      >
-        <DesignCheckPanel :active="activeTab === 'lint'" />
-      </TabsContent>
-
-      <TabsContent
-        value="ai"
-        class="flex min-h-0 flex-1 flex-col"
-        :force-mount="true"
-        :hidden="activeTab !== 'ai'"
-      >
-        <ChatPanel />
       </TabsContent>
     </TabsRoot>
   </aside>

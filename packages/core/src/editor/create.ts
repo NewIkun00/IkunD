@@ -274,6 +274,7 @@ export function createEditor(options?: EditorOptions) {
     updateNodeWithUndo: nodes.updateNodeWithUndo,
     select: selection.select,
     deleteSelected: clipboard.deleteSelected,
+    deleteNodes: clipboard.deleteNodes,
     penCommit: shapes.penCommit
   })
   const { cancelPenGesture, ...shapeActions } = shapes

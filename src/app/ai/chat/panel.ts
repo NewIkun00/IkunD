@@ -7,6 +7,9 @@ export type PropertiesTab = 'design' | 'motion' | 'animate' | 'code' | 'ai' | 'l
 /** The properties panel's tab; `ai` shows the chat. */
 export const propertiesTab = ref<PropertiesTab>('design')
 
+/** The left sidebar's content, independent of the right-hand properties. */
+export const leftPanelTab = ref<'file' | 'assets' | 'ai' | 'lint'>('file')
+
 const floatingChats = new WeakMap<EditorStore, Ref<boolean>>()
 
 /**
@@ -23,7 +26,7 @@ export function floatingChatOpen(store: EditorStore): Ref<boolean> {
 }
 
 export function showChatPanel(): void {
-  propertiesTab.value = 'ai'
+  leftPanelTab.value = 'ai'
 }
 
 /** Shows the Code tab, which edits a selected spec's Markdown live. */
@@ -32,7 +35,7 @@ export function showCodePanel(): void {
 }
 
 /**
- * Shows the chat, or hides it again: in the properties panel, or floating over the canvas while
+ * Shows the chat, or hides it again: in the left sidebar, or floating over the canvas while
  * the panels are hidden. On a phone the chat is a ribbon tab in the drawer, which opens halfway
  * if it was closed.
  */
@@ -48,5 +51,5 @@ export function toggleChatPanel(store: EditorStore, mobile: boolean): void {
     open.value = !open.value
     return
   }
-  propertiesTab.value = propertiesTab.value === 'ai' ? 'design' : 'ai'
+  leftPanelTab.value = leftPanelTab.value === 'ai' ? 'file' : 'ai'
 }

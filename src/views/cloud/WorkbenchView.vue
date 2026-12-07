@@ -9,10 +9,13 @@ import { useMessages } from '@open-pencil/vue/i18n'
 import { vTestId } from '@open-pencil/vue/testing'
 
 import { useWorkbenchAccess } from '@/app/cloud-portal/workbench/access'
+import { useWorkbenchOrganization } from '@/app/cloud-portal/workbench/organization'
 import { useWorkbench } from '@/app/cloud-portal/workbench/use'
 import BrandMark from '@/components/brand/BrandMark.vue'
 import { workbenchUI } from '@/components/cloud-portal/workbench/ui'
 import WorkbenchAccessDialog from '@/components/cloud-portal/workbench/WorkbenchAccessDialog.vue'
+import WorkbenchOrganization from '@/components/cloud-portal/workbench/WorkbenchOrganization.vue'
+import WorkbenchPagePreview from '@/components/cloud-portal/workbench/WorkbenchPagePreview.vue'
 import AppButton from '@/components/ui/button/AppButton.vue'
 import IconButton from '@/components/ui/button/IconButton.vue'
 import AppDialogCancel from '@/components/ui/dialog/AppDialogCancel.vue'
@@ -27,6 +30,9 @@ import AppSelect from '@/components/ui/select/AppSelect.vue'
 const t = useMessages('cloud/portal/workbench')
 const model = useWorkbench()
 const access = useWorkbenchAccess(model)
+const organization = useWorkbenchOrganization(model)
+const o = reactive(organization)
+const visiblePages = computed(() => organization.filter(model.filtered.value))
 const account = computed(() => model.portal.account.value)
 const w = reactive(model)
 const a = reactive(access)
@@ -52,9 +58,12 @@ function showCreate(team = false) {
 const submit = form.handleSubmit(async (values) => {
   const success = creatingTeam.value
     ? await w.createTeam(values.name)
-    : await w.createDocument(values.name, kind.value)
+    : await w.createDocument(values.name, kind.value, o.current?.id)
   if (success) createOpen.value = false
 })
+async function refresh() {
+  await Promise.all([w.load(), o.load()])
+}
 const kinds = () => [
   { value: 'design' as const, label: t.value.design },
   { value: 'board' as const, label: t.value.whiteboard },
@@ -133,7 +142,7 @@ const kindName = (value: DocumentKind) => kinds().find((item) => item.value === 
           ><template #leading><icon-lucide-search class="size-4" /></template
         ></AppInput>
         <div class="flex items-center gap-2">
-          <IconButton :label="t.refresh" @click="w.load()"
+          <IconButton :label="t.refresh" @click="refresh"
             ><icon-lucide-refresh-cw class="size-4"
           /></IconButton>
           <AppButton v-if="w.canCreate" color="primary" variant="solid" @click="showCreate()"
@@ -162,17 +171,25 @@ const kindName = (value: DocumentKind) => kinds().find((item) => item.value === 
             ><icon-lucide-users class="size-4" />{{ t.manageTeam }}</AppButton
           >
         </div>
+        <WorkbenchOrganization
+          v-if="w.view === 'team'"
+          :organization="organization"
+          :busy="w.busy"
+          :can-create="w.canCreate"
+          :error="w.error"
+        />
+        <p v-if="w.view === 'team'" class="text-2xs text-muted">{{ t.organizationHint }}</p>
         <AppAlert v-if="w.error" tone="error" :heading="w.error" />
         <AppAlert
           v-if="!w.loading && w.view === 'team' && !w.canCreate"
           :heading="w.selected?.role === 'developer' ? t.developerHint : t.readOnlyHint"
         />
-        <div v-if="w.loading" :class="ui.grid()">
+        <div v-if="w.loading || o.loading" :class="ui.grid()">
           <AppSkeleton v-for="index in 6" :key="index" :class="ui.skeleton()" />
         </div>
-        <div v-else-if="w.filtered.length" :class="ui.grid()">
+        <div v-else-if="visiblePages.length" :class="ui.grid()">
           <article
-            v-for="file in w.filtered"
+            v-for="file in visiblePages"
             :key="file.id"
             :class="ui.card()"
             v-test-id="'board-card-' + file.id"
@@ -182,17 +199,23 @@ const kindName = (value: DocumentKind) => kinds().find((item) => item.value === 
               :class="ui.preview()"
               :aria-label="t.open + ': ' + file.name"
             >
-              <div class="flex flex-col items-center gap-4">
-                <icon-lucide-layout-template
-                  v-if="file.kind === 'design'"
-                  class="size-14"
-                /><icon-lucide-sticky-note
-                  v-else-if="file.kind === 'board'"
-                  class="size-14"
-                /><icon-lucide-presentation v-else class="size-14" /><span class="text-xs">{{
-                  kindName(file.kind)
-                }}</span>
-              </div>
+              <WorkbenchPagePreview
+                :client="w.api"
+                :page-id="file.id"
+                :revision-id="file.currentRevisionId"
+              >
+                <div class="flex flex-col items-center gap-4">
+                  <icon-lucide-layout-template
+                    v-if="file.kind === 'design'"
+                    class="size-14"
+                  /><icon-lucide-sticky-note
+                    v-else-if="file.kind === 'board'"
+                    class="size-14"
+                  /><icon-lucide-presentation v-else class="size-14" /><span class="text-xs">{{
+                    kindName(file.kind)
+                  }}</span>
+                </div>
+              </WorkbenchPagePreview>
             </a>
             <div :class="ui.file()">
               <div class="min-w-0 flex-1">
@@ -204,6 +227,15 @@ const kindName = (value: DocumentKind) => kinds().find((item) => item.value === 
               <IconButton :label="t.share + ': ' + file.name" @click="a.showDocument(file)"
                 ><icon-lucide-share-2 class="size-4"
               /></IconButton>
+            </div>
+            <div v-if="w.view === 'team' && w.canCreate" class="border-t border-border px-4 py-2">
+              <AppSelect
+                :model-value="o.placement(file.id) ?? 'root'"
+                :options="o.destinations"
+                :disabled="w.busy"
+                :aria-label="t.movePage + ': ' + file.name"
+                @update:model-value="o.move(file.id, $event)"
+              />
             </div>
           </article>
         </div>

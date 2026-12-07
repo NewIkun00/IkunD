@@ -24,8 +24,6 @@ export function drawRegionHatch(
   const hatched = new Set(editState.selectedRegions)
   if (editState.hoveredRegion != null) hatched.add(editState.hoveredRegion)
   if (hatched.size === 0) return
-  const node = graph.getNode(editState.nodeId)
-  if (!node) return
 
   // The edit session's network is in canvas coordinates; draw it in screen pixels.
   const vertices = editState.vertices.map((v) => ({
@@ -38,9 +36,6 @@ export function drawRegionHatch(
     tangentStart: { x: s.tangentStart.x * r.zoom, y: s.tangentStart.y * r.zoom },
     tangentEnd: { x: s.tangentEnd.x * r.zoom, y: s.tangentEnd.y * r.zoom }
   }))
-  const [originX, originY] = Matrix.mapPoints(getWorldMatrix(node, graph), [0, 0])
-  const ox = worldXToScreen(r, originX)
-  const oy = worldYToScreen(r, originY)
   // Lines x + y = c, a period apart across them, so √2 periods apart along either axis.
   const step = regionHatchPeriod(r.zoom) * Math.SQRT2
 
@@ -53,6 +48,13 @@ export function drawRegionHatch(
   for (const index of hatched) {
     const region = editState.regions.at(index)
     if (!region) continue
+    const segment = editState.segments[region.loops[0]?.[0] ?? -1]
+    const owner = segment && editState.vertices[segment.start]?.editNodeId
+    const node = graph.getNode(owner ?? editState.nodeId)
+    if (!node) continue
+    const [originX, originY] = Matrix.mapPoints(getWorldMatrix(node, graph), [0, 0])
+    const ox = worldXToScreen(r, originX),
+      oy = worldYToScreen(r, originY)
     const path = regionPath(r.ck, { vertices, segments }, region)
     // Lines only where the region is on screen: a large region would otherwise draw thousands of
     // invisible ones on every hover repaint.

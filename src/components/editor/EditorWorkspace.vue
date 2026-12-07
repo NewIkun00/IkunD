@@ -65,7 +65,7 @@ const MIN_SIDEBAR_REM = 15
 const MAX_SCALED_SIDEBAR_PERCENT = 35
 // Retain usable fields at larger scales, while leaving at least 30% for the canvas.
 const sidebarMinimum = computed(() =>
-  interfaceScale.value > 1 && workspaceWidth.value > 0
+  workspaceWidth.value > 0
     ? Math.min(MAX_SCALED_SIDEBAR_PERCENT, (remToPx(MIN_SIDEBAR_REM) * 100) / workspaceWidth.value)
     : 10
 )

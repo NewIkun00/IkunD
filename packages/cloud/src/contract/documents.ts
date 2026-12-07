@@ -221,6 +221,7 @@ export type WorkspaceUsage = v.InferOutput<typeof workspaceUsageSchema>
 export const CLOUD_DOCUMENT_NAME_MAX_LENGTH = 255
 
 export const createDocumentSchema = v.object({
+  folderId: v.optional(v.pipe(v.string(), v.uuid())),
   id: v.optional(v.pipe(v.string(), v.uuid())),
   name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(CLOUD_DOCUMENT_NAME_MAX_LENGTH)),
   /** A design unless said otherwise; older clients create only designs. */

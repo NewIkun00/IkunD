@@ -49,7 +49,7 @@ export const settingsMessageDefaults = {
   toolbarAlignMiddle: 'Middle',
   toolbarAlignBottom: 'Bottom',
   customizeToolbar: 'Customize toolbar…',
-  title: 'Settings',
+  title: 'Editor settings',
   description: 'Manage integrations and app preferences.',
   general: 'General',
   groupApp: 'App',

@@ -2,6 +2,7 @@ import type { VectorNetwork } from '@open-pencil/scene-graph'
 
 import type { EditorContext } from '#core/editor/types'
 import { nearestPointOnNetwork, removeVertex, splitSegmentAt } from '#core/vector'
+import { remapRegions } from '#core/vector/regions/remap'
 
 import type { VectorEditHistory } from './history'
 import { editsHandlesOnly } from './limits'
@@ -9,12 +10,33 @@ import type { NodeEditState } from './types'
 
 export function setNodeEditNetwork(es: NodeEditState, network: VectorNetwork) {
   es.vertices = network.vertices.map((v) => ({ ...v }))
+  if (es.nodeIds) {
+    // New split points inherit the layer of their connected endpoints.
+    let changed = true
+    while (changed) {
+      changed = false
+      for (const segment of network.segments) {
+        const start = es.vertices[segment.start]
+        const end = es.vertices[segment.end]
+        if (!start || !end) continue
+        if (!start.editNodeId && end.editNodeId) {
+          start.editNodeId = end.editNodeId
+          changed = true
+        }
+        if (!end.editNodeId && start.editNodeId) {
+          end.editNodeId = start.editNodeId
+          changed = true
+        }
+      }
+    }
+  }
   es.segments = network.segments.map((s) => ({
     ...s,
     tangentStart: { ...s.tangentStart },
     tangentEnd: { ...s.tangentEnd }
   }))
   es.regions = network.regions.map((r) => ({
+    ...r,
     windingRule: r.windingRule,
     loops: r.loops.map((l) => [...l])
   }))
@@ -29,6 +51,7 @@ export function getLiveNetwork(es: NodeEditState): VectorNetwork {
       tangentEnd: { ...s.tangentEnd }
     })),
     regions: es.regions.map((r) => ({
+      ...r,
       windingRule: r.windingRule,
       loops: r.loops.map((l) => [...l])
     }))
@@ -46,6 +69,7 @@ export function createVectorEditNetworkActions(
     const es = getNodeEditState()
     if (!es || a === b || editsHandlesOnly(ctx.state)) return
     if (a < 0 || b < 0 || a >= es.vertices.length || b >= es.vertices.length) return
+    if (es.nodeIds && es.vertices[a].editNodeId !== es.vertices[b].editNodeId) return
     history.begin(es)
 
     const removeIndex = a
@@ -56,17 +80,31 @@ export function createVectorEditNetworkActions(
     }
 
     const nextVertices = es.vertices.filter((_, idx) => idx !== removeIndex)
-    const nextSegments = es.segments
-      .map((seg) => ({
-        ...seg,
-        tangentStart: { ...seg.tangentStart },
-        tangentEnd: { ...seg.tangentEnd },
-        start: remap(seg.start),
-        end: remap(seg.end)
-      }))
-      .filter((seg) => seg.start !== seg.end)
-
-    setNodeEditNetwork(es, { vertices: nextVertices, segments: nextSegments, regions: [] })
+    const indexMap = new Map<number, number | null>()
+    let kept = 0
+    const nextSegments = es.segments.flatMap((seg, index) => {
+      const start = remap(seg.start),
+        end = remap(seg.end)
+      if (start === end) {
+        indexMap.set(index, null)
+        return []
+      }
+      indexMap.set(index, kept++)
+      return [
+        {
+          ...seg,
+          start,
+          end,
+          tangentStart: { ...seg.tangentStart },
+          tangentEnd: { ...seg.tangentEnd }
+        }
+      ]
+    })
+    setNodeEditNetwork(es, {
+      vertices: nextVertices,
+      segments: nextSegments,
+      regions: es.nodeIds ? remapRegions(es.regions, indexMap) : []
+    })
     es.selectedVertexIndices = new Set([keepIndex])
     es.selectedSegmentIndices = new Set()
     es.selectedRegions = new Set()

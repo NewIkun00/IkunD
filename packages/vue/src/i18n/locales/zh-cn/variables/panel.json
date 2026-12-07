@@ -84,7 +84,7 @@
   "stylesheet": "样式表",
   "mode": "模式",
   "scopeAllFills": "所有填充",
-  "scopeFrameFill": "画框填充",
+  "scopeFrameFill": "页面填充",
   "scopeShapeFill": "形状填充",
   "scopeTextFill": "文本填充",
   "scopeStroke": "描边",

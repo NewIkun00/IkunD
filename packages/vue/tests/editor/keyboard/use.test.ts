@@ -476,3 +476,49 @@ describe('useEditorKeyboard', () => {
     expect(press('KeyS', mod())).toBe(true)
   })
 })
+
+test('arrow keys move only a selected vertex immediately and retain the change on exit', () => {
+  const editor = mountKeyboard()
+  const node = editor.graph.createNode('VECTOR', editor.state.currentPageId, {
+    x: 30,
+    y: 40,
+    width: 100,
+    height: 50,
+    vectorNetwork: structuredClone(TRIANGLE)
+  })
+  editor.select([node.id])
+  editor.enterNodeEditMode(node.id)
+  const edit = editor.state.nodeEditState!
+  const before = edit.vertices.map((p) => ({ x: p.x, y: p.y }))
+  edit.selectedVertexIndices = new Set([1])
+  expect(press('ArrowRight')).toBe(true)
+  expect(edit.vertices.map((p) => ({ x: p.x, y: p.y }))).toEqual(
+    before.map((p, i) => ({ x: p.x + (i === 1 ? 1 : 0), y: p.y }))
+  )
+  expect(editor.graph.getNode(node.id)?.x).toBe(30)
+  press('ArrowDown', { shiftKey: true })
+  expect(edit.vertices[1].y).toBe(before[1].y + 10)
+  press('Enter')
+  expect(editor.graph.getNode(node.id)?.x).toBe(30)
+  expect(editor.graph.getNode(node.id)?.vectorNetwork?.vertices[0]).toMatchObject({ x: 0, y: 0 })
+  editor.undo.undo()
+  editor.undo.undo()
+  editor.undo.undo()
+  expect(editor.state.nodeEditState?.vertices[1]).toMatchObject(before[1])
+})
+
+test('arrows with no selected vertices never move the layer', () => {
+  const editor = mountKeyboard()
+  const node = editor.graph.createNode('VECTOR', editor.state.currentPageId, {
+    x: 30,
+    y: 40,
+    width: 100,
+    height: 50,
+    vectorNetwork: structuredClone(TRIANGLE)
+  })
+  editor.select([node.id])
+  editor.enterNodeEditMode(node.id)
+  press('ArrowRight')
+  press('Enter')
+  expect(editor.graph.getNode(node.id)?.x).toBe(30)
+})

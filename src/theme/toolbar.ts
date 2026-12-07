@@ -4,7 +4,7 @@ const toolbarTheme = {
   slots: {
     /** The desktop toolbar's position over the canvas. */
     dock: 'absolute z-10 flex',
-    bar: 'flex min-h-0 min-w-0 gap-0.5 rounded-xl bg-panel p-1 shadow-(--floating-bar-shadow) *:shrink-0',
+    bar: 'flex min-h-0 min-w-0 gap-0.5 rounded-2xl border border-border bg-panel p-1.5 shadow-(--floating-bar-shadow) *:shrink-0',
     button: [
       'flex size-8 cursor-pointer items-center justify-center border-none bg-transparent text-muted transition-colors',
       focusStyles.ring

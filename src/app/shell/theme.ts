@@ -8,6 +8,7 @@ import { parseColor } from '@open-pencil/scene-graph/color'
 import { getActiveEditorStoreOrNull, useActiveEditorStoreRef } from '@/app/editor/active-store'
 import {
   DEFAULT_THEME,
+  readStoredTheme,
   resolveAppTheme,
   THEME_STORAGE_KEY,
   type AppTheme
@@ -15,6 +16,7 @@ import {
 import { useAccentPalette } from '@/app/shell/accent'
 import { ACCENT_TOKENS, type AccentPalette } from '@/app/shell/accent/palette'
 
+readStoredTheme()
 const theme = useLocalStorage<AppTheme>(THEME_STORAGE_KEY, DEFAULT_THEME)
 const prefersDark = usePreferredDark()
 /** The theme in effect. */

@@ -491,3 +491,133 @@ test('undo after leaving vector edit mode opens the path again and steps back th
   })
   expect(height).toBe(40)
 })
+
+for (const shape of [
+  { name: 'rectangle', key: 'r', vertices: 4 },
+  { name: 'ellipse', key: 'o', vertices: 4 },
+  { name: 'line', key: 'l', vertices: 2 }
+]) {
+  test(`Enter edits a newly drawn ${shape.name} and keeps its points after leaving`, async () => {
+    await editor.page.keyboard.press(shape.key)
+    await editor.canvas.drag(250, 200, 400, 300)
+    await editor.page.keyboard.press('Enter')
+    const vector = vectorEditDriver(() => editor.page)
+    const before = await vector.pathState()
+    expect(before.points.length).toBeGreaterThanOrEqual(shape.vertices)
+    const first = before.points[0]
+    const position = await editor.canvas.screenPositionOf(first)
+    await editor.page.mouse.move(position.x, position.y)
+    await editor.page.mouse.down()
+    await editor.page.mouse.move(position.x - 30, position.y + 20, { steps: 5 })
+    if (shape.name === 'rectangle') {
+      await editor.canvas.waitForRender()
+      expect(await editor.canvas.screenshotCanvasRegion()).toMatchSnapshot(
+        'primitive-vector-edit-live.png'
+      )
+    }
+    await editor.page.mouse.up()
+    const after = await vector.pathState()
+    expect(after.points[0]).not.toEqual(first)
+    await editor.page.keyboard.press('Enter')
+    expect(await vector.editedNode()).toBeNull()
+    await editor.page.keyboard.press('Enter')
+    expect((await vector.pathState()).points).toEqual(after.points)
+    editor.canvas.assertNoErrors()
+  })
+}
+
+test('double-click opens a basic shape path', async () => {
+  await editor.canvas.drawRect(250, 200, 150, 100)
+  const vector = vectorEditDriver(() => editor.page)
+  await editor.canvas.click(320, 250)
+  await editor.page.mouse.dblclick(
+    (await editor.canvas.screenPositionOf({ x: 320, y: 250 })).x,
+    (await editor.canvas.screenPositionOf({ x: 320, y: 250 })).y
+  )
+  expect((await vector.pathState()).points).toHaveLength(4)
+  expect(await vector.editedNode()).not.toBeNull()
+})
+
+test('multi-selection edits line, rectangle and image vertices together without flattening', async () => {
+  const driver = vectorEditDriver(() => editor.page)
+  const fixture = await driver.buildMixed()
+  await editor.canvas.setView({ panX: 0, panY: 0, zoom: 1 })
+  await editor.page.keyboard.press('ControlOrMeta+a')
+  await editor.page.keyboard.press('Enter')
+  const before = await driver.multiState()
+  expect(before.ids).toEqual(fixture.ids)
+  expect(before.points).toHaveLength(10)
+  for (const [index, id] of fixture.ids.entries()) {
+    const point = before.points.find((point) => point.owner === id)
+    if (!point) throw new Error('Missing layer vertex')
+    const screen = await editor.canvas.screenPositionOf(point)
+    if (index) await editor.page.keyboard.down('Shift')
+    await editor.page.mouse.click(screen.x, screen.y)
+    if (index) await editor.page.keyboard.up('Shift')
+  }
+  expect((await driver.multiState()).picked).toBe(3)
+  const point = before.points.find((point) => point.owner === fixture.ids[2])
+  if (!point) throw new Error('Missing image vertex')
+  const screen = await editor.canvas.screenPositionOf(point)
+  await editor.page.mouse.move(screen.x, screen.y)
+  await editor.page.mouse.down()
+  await editor.page.mouse.move(screen.x - 20, screen.y + 25, { steps: 5 })
+  await editor.canvas.waitForRender()
+  expect(await editor.canvas.screenshotCanvasRegion()).toMatchSnapshot(
+    'multiple-paths-with-image-live.png'
+  )
+  await editor.page.mouse.up()
+  const after = await driver.multiState()
+  expect(after.layers.map((layer) => layer.id)).toEqual(fixture.ids)
+  expect(after.layers.map((layer) => layer.type)).toEqual(['VECTOR', 'VECTOR', 'VECTOR'])
+  expect(after.layers[2].imageHash).toBe(fixture.hash)
+  for (const id of fixture.ids) {
+    const old = before.points.find((point) => point.owner === id)
+    const moved = after.points.find((point) => point.owner === id)
+    expect(moved?.x).toBeCloseTo((old?.x ?? 0) - 20)
+    expect(moved?.y).toBeCloseTo((old?.y ?? 0) + 25)
+  }
+  await editor.page.keyboard.press('ControlOrMeta+z')
+  expect((await driver.multiState()).layers.map((layer) => layer.type)).toEqual([
+    'LINE',
+    'RECTANGLE',
+    'RECTANGLE'
+  ])
+  await editor.page.keyboard.press('ControlOrMeta+Shift+z')
+  expect((await driver.multiState()).layers.map((layer) => layer.type)).toEqual([
+    'VECTOR',
+    'VECTOR',
+    'VECTOR'
+  ])
+  await editor.page.keyboard.press('Enter')
+  expect(await driver.editedNode()).toBeNull()
+  await editor.page.keyboard.press('Enter')
+  expect((await driver.multiState()).ids).toEqual(fixture.ids)
+  await editor.page.keyboard.press('Enter')
+  editor.canvas.assertNoErrors()
+})
+
+test('a marquee selects and nudges vertices on multiple layers', async () => {
+  const driver = vectorEditDriver(() => editor.page)
+  await driver.buildMixed()
+  await editor.canvas.setView({ panX: 0, panY: 0, zoom: 1 })
+  await editor.page.keyboard.press('ControlOrMeta+a')
+  await editor.page.keyboard.press('Enter')
+  await editor.canvas.drag(280, 80, 650, 240)
+  const before = await driver.multiState()
+  expect(before.picked).toBe(8)
+  await editor.page.keyboard.press('ArrowDown')
+  const nudged = await driver.multiState()
+  for (const [index, point] of before.points.entries()) {
+    expect(nudged.points[index].x).toBeCloseTo(point.x)
+    expect(nudged.points[index].y).toBeCloseTo(point.y + (point.owner === before.ids[0] ? 0 : 1))
+  }
+  await editor.page.keyboard.press('ControlOrMeta+z')
+  const restored = await driver.multiState()
+  expect(restored.layers.map((layer) => layer.type)).toEqual(['LINE', 'RECTANGLE', 'RECTANGLE'])
+  expect(restored.points.map((point) => Math.round(point.y))).toEqual(
+    before.points.map((point) => Math.round(point.y))
+  )
+  await editor.page.keyboard.press('Enter')
+  editor.canvas.assertNoErrors()
+})

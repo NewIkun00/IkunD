@@ -11,6 +11,31 @@ export function vectorEditDriver(page: () => Page) {
   )
   return {
     build: () => scenes.build('createComponentVectorScene'),
+
+    buildMixed: () => scenes.build('createMixedPathScene'),
+    multiState() {
+      return page().evaluate(() => {
+        const store = window.openPencil?.getStore?.()
+        if (!store) throw new Error('Editor is unavailable')
+        const edit = store.state.nodeEditState
+        return {
+          ids: edit ? [...(edit.nodeIds ?? [edit.nodeId])] : [],
+          points:
+            edit?.vertices.map((point) => ({
+              x: point.x,
+              y: point.y,
+              owner: point.editNodeId ?? edit.nodeId
+            })) ?? [],
+          picked: edit?.selectedVertexIndices.size ?? 0,
+          layers: store.graph.getChildren(store.state.currentPageId).map((node) => ({
+            id: node.id,
+            type: node.type,
+            imageHash: node.fills.find((fill) => fill.type === 'IMAGE')?.imageHash
+          }))
+        }
+      })
+    },
+
     buildLine: () => scenes.build('createLineScene'),
 
     /** Opens the layer's path for editing. */

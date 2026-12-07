@@ -7,18 +7,24 @@ export const APP_THEMES = ['dark', 'light', 'auto'] as const
 export type AppTheme = (typeof APP_THEMES)[number]
 
 export const THEME_STORAGE_KEY = 'open-pencil:theme'
-export const DEFAULT_THEME: AppTheme = 'dark'
+export const DEFAULT_THEME: AppTheme = 'light'
+const LIGHT_THEME_UPGRADE_KEY = 'ikund:light-theme-v1'
 
-/** The theme in effect; a stored value that is not a theme reads as the default dark. */
+/** The theme in effect; a stored value that is not a theme reads as the default light. */
 export function resolveAppTheme(setting: unknown, prefersDark: boolean): 'dark' | 'light' {
   if (setting === 'auto') return prefersDark ? 'dark' : 'light'
-  return setting === 'light' ? 'light' : 'dark'
+  return setting === 'dark' ? 'dark' : 'light'
 }
 
-/** The stored setting as the page starts, or null where storage cannot be read. */
-export function readStoredTheme(): string | null {
+/** Apply the white-interface upgrade once, before the splash or either app reads its theme. */
+export function readStoredTheme(storage?: Pick<Storage, 'getItem' | 'setItem'>): string | null {
   try {
-    return localStorage.getItem(THEME_STORAGE_KEY)
+    const target = storage ?? localStorage
+    if (target.getItem(LIGHT_THEME_UPGRADE_KEY) !== '1') {
+      target.setItem(THEME_STORAGE_KEY, 'light')
+      target.setItem(LIGHT_THEME_UPGRADE_KEY, '1')
+    }
+    return target.getItem(THEME_STORAGE_KEY)
   } catch {
     return null
   }

@@ -104,3 +104,25 @@ export function parseCreateWorkspaceInvitation(input: unknown): CreateWorkspaceI
 export function parseUpdateWorkspaceMember(input: unknown): UpdateWorkspaceMemberInput {
   return v.parse(updateWorkspaceMemberSchema, input)
 }
+
+export const workspaceFolderSchema = v.object({
+  id: v.pipe(v.string(), v.uuid()),
+  workspaceId: v.pipe(v.string(), v.uuid()),
+  parentId: v.nullable(v.pipe(v.string(), v.uuid())),
+  kind: v.picklist(['project', 'folder']),
+  name: v.string(),
+  createdAt: v.string(),
+  updatedAt: v.string()
+})
+export type WorkspaceFolder = v.InferOutput<typeof workspaceFolderSchema>
+export const createFolderSchema = v.object({
+  name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(100)),
+  kind: v.picklist(['project', 'folder']),
+  parentId: v.optional(v.nullable(v.pipe(v.string(), v.uuid())), null)
+})
+export type CreateFolderInput = v.InferOutput<typeof createFolderSchema>
+export const workspaceOrganizationSchema = v.object({
+  folders: v.array(workspaceFolderSchema),
+  placements: v.array(v.object({ documentId: v.string(), folderId: v.string() }))
+})
+export type WorkspaceOrganization = v.InferOutput<typeof workspaceOrganizationSchema>

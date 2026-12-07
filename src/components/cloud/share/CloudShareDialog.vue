@@ -69,6 +69,7 @@ const emit = defineEmits<{
 const ui = cloudShare()
 const t = useMessages('cloud/editor')
 const common = useMessages('common')
+const permissions = useMessages('cloud/portal/workbench')
 const email = ref('')
 const invitePermission = ref<SharePermission>('edit')
 const permissionOptions = computed(() => [
@@ -153,6 +154,23 @@ function submitInvite() {
         </AppButton>
       </form>
 
+      <div
+        v-if="canManage"
+        class="rounded-md border border-border bg-panel p-3 text-xs leading-relaxed"
+      >
+        <p class="font-medium">{{ permissions.permissionsTitle }}</p>
+        <p class="mt-1">
+          {{
+            invitePermission === 'edit'
+              ? permissions.rolePageEditorDescription
+              : invitePermission === 'develop'
+                ? permissions.roleDeveloperDescription
+                : permissions.roleViewerDescription
+          }}
+        </p>
+        <p class="mt-1 text-muted">{{ permissions.pagePermissionScope }}</p>
+        <p class="mt-1 text-muted">{{ permissions.permissionCombinedHint }}</p>
+      </div>
       <section aria-labelledby="share-people-heading">
         <h3 id="share-people-heading" :class="ui.heading()">{{ t.sharePeopleWithAccess }}</h3>
         <ul :class="ui.list()">

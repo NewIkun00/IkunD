@@ -14,6 +14,7 @@ import { getNodeEditCapability } from '#core/editor/capabilities'
 import type { EditorContext, EditorState, ResumedPath } from '#core/editor/types'
 import { editsHandlesOnly } from '#core/editor/vector/limits'
 import { offeredTool } from '#core/editor/views'
+import { editsVectorLayer } from '#core/vector/edit-paths'
 
 type PenStateInit = NonNullable<EditorState['penState']>
 
@@ -160,7 +161,11 @@ export function createPenResumeActions(ctx: EditorContext, deps: PenResumeDeps) 
     const open = ctx.state.nodeEditState
     const node = ctx.graph.getNode(nodeId)
     const count =
-      open?.nodeId === nodeId ? open.vertices.length : (node?.vectorNetwork?.vertices.length ?? 0)
+      open && editsVectorLayer(open, nodeId)
+        ? open.nodeIds
+          ? open.vertices.filter((vertex) => vertex.editNodeId === nodeId).length
+          : open.vertices.length
+        : (node?.vectorNetwork?.vertices.length ?? 0)
     if (!Number.isInteger(endpointVertexIndex) || endpointVertexIndex < 0) return
     if (endpointVertexIndex >= count) return
     resumeOn(nodeId, (network) => chainEndingAt(network, endpointVertexIndex))

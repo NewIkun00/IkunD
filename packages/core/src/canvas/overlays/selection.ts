@@ -26,6 +26,7 @@ import {
   type RotationPreview
 } from '#core/geometry'
 import { pointAtArc, textPathStartArc } from '#core/text/path'
+import { editsVectorLayer } from '#core/vector/edit-paths'
 
 import { inNodeSpace, outlineHoveredNode, withScreenStroke } from './outline'
 
@@ -125,17 +126,18 @@ export function drawSelection(
   overlays: RenderOverlays
 ): void {
   if (selectedIds.size === 0) return
-  const nodeEditId = overlays.nodeEditState?.nodeId ?? null
+  const nodeEdit = overlays.nodeEditState
   const preview = overlays.rotationPreview
 
   if (selectedIds.size === 1) {
     const id = [...selectedIds][0]
-    if (nodeEditId !== id) drawSingleSelection(r, canvas, graph, id, selectedIds, overlays)
+    if (!editsVectorLayer(nodeEdit, id))
+      drawSingleSelection(r, canvas, graph, id, selectedIds, overlays)
     return
   }
 
   for (const id of selectedIds) {
-    if (nodeEditId === id) continue
+    if (editsVectorLayer(nodeEdit, id)) continue
     const node = graph.getNode(id)
     if (!node) continue
 
@@ -150,7 +152,7 @@ export function drawSelection(
   r.selectionPaint.setStrokeWidth(1)
 
   const nodes = [...selectedIds]
-    .filter((id) => id !== nodeEditId)
+    .filter((id) => !editsVectorLayer(nodeEdit, id))
     .map((id) => graph.getNode(id))
     .filter((n): n is SceneNode => n !== undefined)
   // An empty selection draws nothing, and the deck places its slides, so they have no bounds box.

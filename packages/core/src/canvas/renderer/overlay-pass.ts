@@ -41,6 +41,7 @@ import { editedBlurRamp } from '#core/editor/handles/blur-ramp'
 import { editedGradient } from '#core/editor/handles/gradient'
 import { editedMesh } from '#core/editor/handles/mesh'
 import { hasShaderHandles } from '#core/editor/handles/shader'
+import { editsVectorLayer } from '#core/vector/edit-paths'
 
 function measurementVisible(overlays: RenderOverlays): boolean {
   return (
@@ -74,7 +75,9 @@ export function drawLabelPass(
 function suppressedIssueIds(overlays: RenderOverlays): Set<string> {
   const ids = new Set<string>()
   if (overlays.editingTextId) ids.add(overlays.editingTextId)
-  if (overlays.nodeEditState) ids.add(overlays.nodeEditState.nodeId)
+  if (overlays.nodeEditState) {
+    for (const id of overlays.nodeEditState.nodeIds ?? [overlays.nodeEditState.nodeId]) ids.add(id)
+  }
   return ids
 }
 
@@ -174,7 +177,9 @@ export function drawOverlayPass(
 ): void {
   const measuring = measurementVisible(overlays)
   const hoveredNodeId =
-    measuring || overlays.hoveredNodeId === overlays.nodeEditState?.nodeId
+    measuring ||
+    (overlays.hoveredNodeId != null &&
+      editsVectorLayer(overlays.nodeEditState, overlays.hoveredNodeId))
       ? null
       : overlays.hoveredNodeId
   // Over the design and under every editing outline, as in Figma.

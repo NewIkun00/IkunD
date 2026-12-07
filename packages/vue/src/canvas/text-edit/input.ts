@@ -1,4 +1,9 @@
-import { getNodeEditCapability, resolveEditorProfile, type Editor } from '@open-pencil/core'
+import {
+  getNodeEditCapability,
+  isVectorEditShape,
+  resolveEditorProfile,
+  type Editor
+} from '@open-pencil/core'
 import { LAYER_HIT_PAD } from '@open-pencil/core/constants'
 import type { SceneNode } from '@open-pencil/scene-graph'
 import {
@@ -250,7 +255,7 @@ export function createTextEditInput(options: TextEditInputOptions) {
       return
     }
 
-    if (hit.type === 'VECTOR') {
+    if (isVectorEditShape(hit)) {
       editor.enterNodeEditMode(hit.id)
       return
     }

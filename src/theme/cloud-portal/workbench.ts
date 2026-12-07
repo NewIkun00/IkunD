@@ -1,7 +1,7 @@
 import { focusStyles } from '@open-pencil/theme'
 export default {
   slots: {
-    root: 'flex min-h-screen bg-canvas text-surface',
+    root: 'flex min-h-screen bg-panel text-surface',
     sidebar: 'flex w-64 shrink-0 flex-col gap-6 border-e border-border bg-panel p-4 max-md:w-52',
     brand: 'flex items-center gap-2 px-2 py-1 text-lg font-semibold',
     section: 'flex flex-col gap-1',
@@ -21,7 +21,7 @@ export default {
     grid: 'grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-5',
     card: 'group overflow-hidden rounded-xl border border-border bg-panel transition-colors hover:border-muted',
     preview: [
-      'flex aspect-[16/10] w-full items-center justify-center bg-panel-secondary text-muted group-hover:text-accent',
+      'relative flex aspect-[16/10] w-full items-center justify-center bg-panel-secondary text-muted group-hover:text-accent',
       focusStyles.ringInset
     ],
     file: 'flex items-start justify-between gap-2 border-t border-border p-4',

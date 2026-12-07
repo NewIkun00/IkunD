@@ -1,4 +1,6 @@
 import type {
+  CreateFolderInput,
+  WorkspaceOrganization,
   CreatedWorkspaceInvitation,
   CreateWorkspaceInvitationInput,
   WorkspaceEntitlements,
@@ -17,6 +19,21 @@ export function createWorkspaceRequests(
   documents: CloudContractClient['documents']
 ) {
   return {
+    organization(workspaceId: string): Promise<WorkspaceOrganization> {
+      return contract.organization({ params: { workspaceId } })
+    },
+    async createFolder(workspaceId: string, body: CreateFolderInput) {
+      return (await contract.createFolder({ params: { workspaceId }, body })).folder
+    },
+    renameFolder(workspaceId: string, folderId: string, name: string) {
+      return contract.renameFolder({ params: { workspaceId, folderId }, body: { name } })
+    },
+    removeFolder(workspaceId: string, folderId: string) {
+      return contract.removeFolder({ params: { workspaceId, folderId } })
+    },
+    placeDocument(workspaceId: string, documentId: string, folderId: string | null) {
+      return contract.placeDocument({ params: { workspaceId, documentId }, body: { folderId } })
+    },
     listWorkspaces(): Promise<WorkspaceList> {
       return contract.list()
     },

@@ -35,8 +35,11 @@ function personalWorkspaceName(name: string): string {
   return first ? `${first}’s workspace` : 'Personal workspace'
 }
 
+import { createWorkspaceOrganization } from './organization'
+
 export function createWorkspaceService(database: Kysely<CloudDatabase>) {
   return {
+    ...createWorkspaceOrganization(database),
     list(userId: string): Promise<WorkspaceSummary[]> {
       return listWorkspaces(database, userId)
     },

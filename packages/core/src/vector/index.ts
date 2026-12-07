@@ -1,4 +1,10 @@
 export * from './vectorize'
+export {
+  editedLayerNetwork,
+  editsVectorLayer,
+  mergeEditedPaths,
+  type EditedVectorVertex
+} from './edit-paths'
 export * from './handle-selection'
 export { freehandNetwork, simplifyFreehand } from './freehand'
 

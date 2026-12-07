@@ -3,6 +3,7 @@ import { watchEffect } from 'vue'
 
 import {
   DEFAULT_THEME,
+  readStoredTheme,
   resolveAppTheme,
   THEME_STORAGE_KEY,
   type AppTheme
@@ -15,6 +16,7 @@ import {
  * stays the editor's; the stylesheet's default accent applies.
  */
 export function usePortalTheme(): void {
+  readStoredTheme()
   const setting = useLocalStorage<AppTheme>(THEME_STORAGE_KEY, DEFAULT_THEME, {
     writeDefaults: false
   })

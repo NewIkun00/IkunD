@@ -74,7 +74,7 @@ docker compose -f deploy/docker/compose.yml down
 - 前端：bun run build:cloud 生成 dist-cloud/，包含编辑器和门户页面。普通 bun run build 的 dist/ 是独立编辑器，不要拿它替代 Cloud 前端。
 - 后端：bun run --filter @open-pencil/cloud build:standalone 生成 packages/cloud/dist-standalone/，用 Node 启动 server.mjs。
 - 运行变量：OPENPENCIL_CLOUD_CONFIG 指向 TOML；OPENPENCIL_CLOUD_SITE_DIR 指向 dist-cloud；DATABASE_URL、BETTER_AUTH_SECRET、S3_ACCESS_KEY_ID、S3_SECRET_ACCESS_KEY 由环境注入；HOST/PORT 控制监听。
-- 数据库迁移由 Node 启动流程执行；当前包含 026_developer_roles，先备份再升级，应用回滚不等于数据库回滚。
+- 数据库迁移由 Node 启动流程执行；当前最新迁移为 027_workspace_folders（包含项目／文件夹与页面归属；保留 026_developer_roles），先备份再升级，应用回滚不等于数据库回滚。
 
 建议部署结构：
 

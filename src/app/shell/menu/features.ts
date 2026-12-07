@@ -24,8 +24,8 @@ const available: Record<AppMenuFeature, () => boolean> = {
   donation: () => DONATION_URL !== null,
   // The browser and packages a store or package manager updates have no updater to open.
   'self-update': () => canSelfUpdate(),
-  // A deck moves slide by slide from its filmstrip, so it has no minimap to show or hide.
-  minimap: () => showsDocument() && resolveEditorProfile(store.state).minimap,
+  // IkunD does not expose a minimap, including in native menus.
+  minimap: () => false,
   // A board has no rulers, as FigJam has none.
   rulers: () => showsDocument() && resolveEditorProfile(store.state).rulers
 }

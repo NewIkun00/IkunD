@@ -23,6 +23,7 @@ import {
   vectorNetworkToPath
 } from '#core/vector'
 import { segmentToAbsolute } from '#core/vector/curve-math'
+import { editedLayerNetwork, type EditedVectorVertex } from '#core/vector/edit-paths'
 
 type ToScreenFn = (x: number, y: number) => Vector
 
@@ -33,7 +34,8 @@ type HandleInfo =
 
 export interface NodeEditOverlayState {
   nodeId: string
-  vertices: VectorVertex[]
+  nodeIds?: readonly string[]
+  vertices: EditedVectorVertex[]
   segments: VectorSegment[]
   regions: VectorRegion[]
   selectedVertexIndices: Set<number>
@@ -58,7 +60,6 @@ export function drawNodeEditOverlay(
   if (!editState) return
   const { segments, selectedVertexIndices } = editState
   const vertices = editState.vertices
-  const regions = editState.regions
 
   if (vertices.length === 0) return
 
@@ -71,13 +72,19 @@ export function drawNodeEditOverlay(
   const hovered = editState.hoveredHandleInfo ?? null
 
   // Draw the node shape with its original fills/strokes/effects using live vertices
-  drawLiveShape(r, canvas, graph, editState.nodeId, vertices, segments, regions)
+  for (const id of editState.nodeIds ?? [editState.nodeId]) {
+    const path = editState.nodeIds ? editedLayerNetwork(editState, id) : editState
+    drawLiveShape(r, canvas, graph, id, path.vertices, path.segments, path.regions)
+  }
 
   // Hatch the hovered and selected regions, as Figma does
   drawRegionHatch(r, canvas, graph, editState)
 
   // Draw technical stroke outline over the shape
-  drawTechStroke(r, canvas, graph, editState.nodeId, vertices, segments, regions)
+  for (const id of editState.nodeIds ?? [editState.nodeId]) {
+    const path = editState.nodeIds ? editedLayerNetwork(editState, id) : editState
+    drawTechStroke(r, canvas, graph, id, path.vertices, path.segments, path.regions)
+  }
 
   drawSelectedSegments(
     r,
@@ -123,6 +130,8 @@ function drawLiveShape(
   // fills draw from fillGeometry blobs, so rebuild those from the live network.
   // Clear strokeGeometry so strokes use the live vector network instead of
   // stale imported stroke blobs.
+  const origType = node.type
+  const origCornerRadius = node.cornerRadius
   const origNetwork = node.vectorNetwork
   const origFillGeometry = node.fillGeometry
   const origStrokeGeometry = node.strokeGeometry
@@ -131,6 +140,11 @@ function drawLiveShape(
   // node's local frame, so apply viewport then the node's world matrix.
   canvas.save()
   try {
+    // Primitive outlines are already baked into the live path, including their corners.
+    if (origType !== 'VECTOR') {
+      node.type = 'VECTOR'
+      node.cornerRadius = 0
+    }
     node.vectorNetwork = localNetwork
     node.fillGeometry = regenerateFillGeometry(localNetwork, origFillGeometry)
     node.strokeGeometry = []
@@ -143,6 +157,8 @@ function drawLiveShape(
     canvas.restore()
     // Restore the original node properties and invalidate again so the
     // original renders correctly after exit — even if regeneration or rendering throws.
+    node.type = origType
+    node.cornerRadius = origCornerRadius
     node.vectorNetwork = origNetwork
     node.fillGeometry = origFillGeometry
     node.strokeGeometry = origStrokeGeometry

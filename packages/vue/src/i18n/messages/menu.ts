@@ -51,7 +51,7 @@ export const menuMessageDefaults = {
   themeAuto: 'Auto',
   profiler: 'Performance profiler',
   language: 'Language',
-  settings: 'Settings…',
+  settings: 'Editor settings…',
   variables: 'Variables…',
   insertIcon: 'Insert Icon…',
   rulers: 'Rulers',
