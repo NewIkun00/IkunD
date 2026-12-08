@@ -7,6 +7,7 @@ const commands = [
   ['run', '--filter', '@open-pencil/html-engine', 'build:wasm'],
   ['run', 'build:packages'],
   ['run', 'build:cloud'],
+  ['build', 'deploy/windows/backup.source.mjs', '--target=node', '--outfile=deploy/windows/backup.mjs'],
   ['run', '--filter', '@open-pencil/cloud', 'build:standalone'],
   [
     'build',

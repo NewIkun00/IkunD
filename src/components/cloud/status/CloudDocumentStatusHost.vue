@@ -22,8 +22,8 @@ import {
   cloudRoomsRefused,
   rejoinRefusedRoom
 } from '@/app/cloud/rooms/live'
-import { showCloudServerOnHome } from '@/app/cloud/servers/store'
-import { cloudConnection } from '@/app/cloud/sessions/connection'
+import { findCloudServer, showCloudServerOnHome } from '@/app/cloud/servers/store'
+import { cloudConnection, refreshCloudConnection } from '@/app/cloud/sessions/connection'
 import { cloudShareOpen } from '@/app/cloud/sharing/dialog'
 import { cloudShareTarget } from '@/app/cloud/sharing/document'
 import { cloudGuestLinkTabs } from '@/app/cloud/sharing/link'
@@ -61,19 +61,11 @@ const notLive = computed(() => cloudRoomsRefused.value.has(store))
 const guestLink = computed(() => cloudGuestLinkTabs.value.get(store) ?? null)
 /** Rejoining shows the document as the server holds it, so it waits for this tab's edits. */
 const canRejoin = computed(() => state.value === 'synced' && !store.hasUnsavedChanges())
-/**
- * Saving and saved need nothing from the person, and the tab's dot already shows unsaved edits,
- * so the status shows only for what does: being offline, a failed save, a conflict, view only.
- */
-const needsAttention = computed(
-  () =>
-    viewOnly.value ||
-    notLive.value ||
-    state.value === 'offline' ||
-    state.value === 'error' ||
-    state.value === 'trashed' ||
-    state.value === 'conflict'
-)
+/** Keep the save state visible, including edits not yet written to the local outbox. */
+const displayedState = computed(() => {
+  if (state.value === 'synced' && store.hasUnsavedChanges()) return 'uploading'
+  return state.value
+})
 
 const resolving = ref(false)
 const choice = ref<CloudConflictChoice>('keep-both')
@@ -141,9 +133,15 @@ function managePlan() {
   if (billingURL.value) void openExternalLink(billingURL.value)
 }
 
-function retry() {
+async function retry() {
   const serverId = location.value?.serverId
-  if (serverId && cloudConnection(serverId).state !== 'signed-in') {
+  const server = serverId ? findCloudServer(serverId) : null
+  // A rejected upload can be the first sign that a formerly valid login expired.
+  if (server) await refreshCloudConnection(server)
+  if (
+    serverId &&
+    !['signed-in', 'unreachable', 'checking'].includes(cloudConnection(serverId).state)
+  ) {
     openCloudConnect({ serverId })
     return
   }
@@ -154,8 +152,8 @@ function retry() {
 <template>
   <template v-if="state && location">
     <CloudDocumentStatus
-      v-if="needsAttention"
-      :state="state"
+      v-if="displayedState"
+      :state="displayedState"
       :workspace="location.workspace ?? location.host"
       :host="location.host"
       :saved-ago="savedAgo"

@@ -25,3 +25,8 @@ export class StorageUnavailableError extends Error {
 export class StorageDocumentInTrashError extends Error {
   override readonly name = 'StorageDocumentInTrashError'
 }
+
+/** A temporary server outage; retry automatically without requiring new credentials. */
+export class StorageConnectionError extends Error {
+  override readonly name = 'StorageConnectionError'
+}

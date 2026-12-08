@@ -172,6 +172,7 @@ describe('resuming collaboration peers', () => {
       target: null,
       payload: textUpdate('after expiry')
     })
+    await until(() => lapsing.client.closed !== null)
     expect(lapsing.client.closed?.code).toBe(RELAY_CLOSE.expired)
     expect(lapsing.client.messages(COLLAB_ACTIONS.yjsUpdate)).toHaveLength(0)
     await hub.close()

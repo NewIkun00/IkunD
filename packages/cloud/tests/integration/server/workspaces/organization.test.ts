@@ -189,3 +189,35 @@ test('a permanently deleted page does not prevent removing its folder', async ()
     await c.runtime.close()
   }
 })
+
+test('deleting a project cleans legacy empty descendants but protects their trashed pages atomically', async () => {
+  const c = await trashApp()
+  try {
+    const api = contractClient(c.app),
+      params = { workspaceId: c.workspaceId }
+    const { folder: project } = await api.workspaces.createFolder({
+      params,
+      body: { name: 'Project', kind: 'project' }
+    })
+    const { folder: child } = await api.workspaces.createFolder({
+      params,
+      body: { name: 'Legacy', kind: 'folder', parentId: project.id }
+    })
+    const { document } = await api.documents.create({
+      params,
+      body: { name: 'Page', folderId: child.id }
+    })
+    await c.remove(document.id)
+    expect(
+      await outcome(api.workspaces.removeFolder({ params: { ...params, folderId: project.id } }))
+    ).toMatchObject({ status: 409, code: 'not_empty' })
+    expect((await api.workspaces.organization({ params })).folders.map((f) => f.id).sort()).toEqual(
+      [project.id, child.id].sort()
+    )
+    await c.purge(document.id)
+    await api.workspaces.removeFolder({ params: { ...params, folderId: project.id } })
+    expect((await api.workspaces.organization({ params })).folders).toEqual([])
+  } finally {
+    await c.runtime.close()
+  }
+})

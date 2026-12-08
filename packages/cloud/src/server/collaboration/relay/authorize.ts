@@ -47,3 +47,8 @@ export async function authorizeRelayTicket(
 export function principalKey(principal: CollaborationPrincipal): string {
   return principal.kind === 'user' ? `user:${principal.userId}` : `guest:${principal.guestId}`
 }
+
+/** IDs a relay failure may safely name in its diagnostic log. */
+export function ticketIds({ documentId, principal }: RelayAuthorization) {
+  return principal.kind === 'user' ? { documentId, userId: principal.userId } : { documentId }
+}

@@ -37,6 +37,7 @@ for (const width of [390, 1280]) {
   test(`home view selection remains selected and persists at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
     await page.goto('/?recent-files')
+    await page.getByTestId('editor-root').waitFor({ state: 'visible' })
     const home = page.getByTestId('recent-files-home')
     await expect(home).toBeVisible()
     const grid = home.getByRole('button', { name: 'Grid view', exact: true })
@@ -48,6 +49,7 @@ for (const width of [390, 1280]) {
     await list.click()
     await expect(list).toHaveAttribute('aria-pressed', 'true')
     await page.reload()
+    await page.getByTestId('editor-root').waitFor({ state: 'visible' })
     await expect(list).toHaveAttribute('aria-pressed', 'true')
   })
 }
@@ -60,6 +62,7 @@ test.describe('on a phone', () => {
     page
   }) => {
     await page.goto('/?recent-files')
+    await page.getByTestId('editor-root').waitFor({ state: 'visible' })
     const header = page.getByTestId('home-phone-header')
     await expect(header).toBeVisible()
     for (const kind of ['design', 'board', 'slides']) {

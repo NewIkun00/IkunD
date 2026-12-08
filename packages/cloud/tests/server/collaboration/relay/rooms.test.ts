@@ -52,6 +52,7 @@ describe('collaboration relay rooms', () => {
       target: RELAY_SERVER_PEER,
       payload: Y.encodeStateVector(new Y.Doc())
     })
+    await until(() => bob.messages(COLLAB_ACTIONS.syncReply).length > 0)
     expect(
       textOfSyncReply(bob.messages(COLLAB_ACTIONS.syncReply)[0]?.payload ?? new Uint8Array())
     ).toBe('kept')
@@ -224,6 +225,9 @@ describe('collaboration relay rooms', () => {
     alice.connection.closed()
 
     const bob = await join(hub, { permission: 'view' })
+    // The room retains the edit through the outage, then serves it once the store accepts it.
+    refuse = false
+    await until(() => state.states.size > 0)
     bob.send({
       type: 'message',
       namespace: COLLAB_ACTIONS.syncStep1,

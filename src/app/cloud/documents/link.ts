@@ -22,6 +22,7 @@ import { cloudServerForLink, findCloudServer, isCloudSiteServer } from '../serve
 import { cloudAPIClient, recheckedCloudConnection } from '../sessions/connection'
 import { CLOUD_STORAGE_PROVIDER_ID } from '../sessions/token'
 import { openVersionHistory, previewVersion, versionHistoryOf } from '../versions/history'
+import { openCachedCloudDocument } from './offline'
 import { isCloudBinding } from './status'
 
 /**
@@ -79,7 +80,10 @@ export function cloudDocumentAddress(
   if (!binding || !isCloudBinding(binding) || !binding.profileId) return null
   if (!isCloudSiteServer(binding.profileId)) return null
   const version = history?.preview?.version.id
-  return { path: cloudDocumentPath(binding.documentId), query: version ? { version } : {} }
+  return {
+    path: cloudDocumentPath(binding.documentId),
+    query: version ? { version } : {}
+  }
 }
 
 /** Where links to the Cloud document in `store` go: its server. */
@@ -120,6 +124,7 @@ export async function openCloudDocumentLink(link: CloudDocumentLink): Promise<vo
   }
   const connection = await recheckedCloudConnection(server)
   if (connection.state === 'unreachable') {
+    if (!link.versionId && (await openCachedCloudDocument(link.documentId, server))) return
     toast.error(messages.errorUnreachableHeading)
     return
   }

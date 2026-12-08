@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import type { HandleAutomationRequest } from '@/app/cloud/pairing/run'
 import { followAgentPairing } from '@/app/cloud/pairing/session'
 import { appRuntimeConfig } from '@/app/runtime/config'
+import { kickSyncEngine } from '@/app/storage/sync'
 import { isTauri } from '@/app/tauri/env'
 import { IS_BROWSER, IS_CLOUD_SITE } from '@/constants'
 
@@ -111,5 +112,6 @@ export async function startCloudSessions(options: {
     // A link that needs a sign-in leaves for the server's page, so nothing shows before it goes.
     openingCloudLink.value = leftForCloudSignIn()
   }
+  void kickSyncEngine()
   await bindDesktopCloudLinks()
 }

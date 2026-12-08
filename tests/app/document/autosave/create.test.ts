@@ -3,12 +3,16 @@ import { describe, expect, jest, test } from 'bun:test'
 import { nextTick, reactive, ref } from 'vue'
 
 import { createDeferred } from '@open-pencil/std/async'
+import { asDouble } from '@open-pencil/test-support/doubles'
 
 import { createAutosave } from '@/app/document/autosave/create'
 
 function setup(
   saveCurrentDocument: (version: number) => Promise<void>,
-  report: { onFailed?: (error: unknown) => void; hasCheckpoint?: () => boolean } = {}
+  report: {
+    onFailed?: (error: unknown) => void
+    hasCheckpoint?: () => boolean
+  } = {}
 ) {
   const state = reactive({ autosaveEnabled: true, roomKeepsEdits: false })
   const version = ref(0)
@@ -36,6 +40,33 @@ function setup(
 }
 
 describe('document autosave', () => {
+  test('starts the pending checkpoint when hidden and stops listening after disposal', async () => {
+    const target = new EventTarget()
+    const page = asDouble<Document>(target)
+    Object.defineProperty(page, 'visibilityState', { value: 'hidden' })
+    const version = ref(0)
+    const written: number[] = []
+    const autosave = createAutosave({
+      state: { autosaveEnabled: true, roomKeepsEdits: true },
+      version: () => version.value,
+      getSavedVersion: () => 0,
+      hasWritableSource: () => true,
+      saveCurrentDocument: async (current) => {
+        written.push(current)
+      },
+      page
+    })
+    version.value = 1
+    target.dispatchEvent(new Event('visibilitychange'))
+    await Promise.resolve()
+    expect(written).toEqual([1])
+    autosave.disposeAutosave()
+    version.value = 2
+    target.dispatchEvent(new Event('visibilitychange'))
+    await Promise.resolve()
+    expect(written).toEqual([1])
+  })
+
   test('writes a new room document promptly, then uses normal checkpoints', async () => {
     jest.useFakeTimers()
     try {
@@ -236,7 +267,9 @@ describe('document autosave', () => {
           if (fail) throw new Error(`write ${saved} failed`)
           wrote.resolve(saved)
         },
-        { onFailed: (error) => events.push(error instanceof Error ? error.message : 'unknown') }
+        {
+          onFailed: (error) => events.push(error instanceof Error ? error.message : 'unknown')
+        }
       )
       version.value = 1
       await nextTick()

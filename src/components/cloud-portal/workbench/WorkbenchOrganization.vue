@@ -22,7 +22,7 @@ const { organization, busy, canCreate } = defineProps<{
 const o = reactive(organization),
   t = useMessages('cloud/portal/workbench')
 const open = ref(false),
-  mode = ref<'project' | 'folder' | 'rename'>('folder'),
+  mode = ref<'project' | 'rename'>('project'),
   confirm = ref(false)
 const form = useForm({
   validationSchema: v.object({
@@ -31,16 +31,16 @@ const form = useForm({
   initialValues: { name: '' }
 })
 const [name, nameAttrs] = form.defineField('name')
-function show(next: 'project' | 'folder' | 'rename') {
+function show(next: 'project' | 'rename') {
   mode.value = next
   form.resetForm({ values: { name: next === 'rename' ? (o.current?.name ?? '') : '' } })
   open.value = true
 }
 const submit = form.handleSubmit(async (values) => {
-  const ok =
-    mode.value === 'rename' ? await o.rename(values.name) : await o.create(values.name, mode.value)
+  const ok = mode.value === 'rename' ? await o.rename(values.name) : await o.create(values.name)
   if (ok) open.value = false
 })
+defineExpose({ show })
 </script>
 <template>
   <section class="flex flex-col gap-4">
@@ -53,6 +53,7 @@ const submit = form.handleSubmit(async (values) => {
         >
           {{ t.teamHome }}
         </button>
+        <span v-if="o.unfiled" class="text-muted">/ {{ t.unfiled }}</span>
         <template v-for="folder in o.breadcrumbs" :key="folder.id">
           <icon-lucide-chevron-right data-direction="reading" class="size-3 text-muted" />
           <button
@@ -65,12 +66,6 @@ const submit = form.handleSubmit(async (values) => {
         </template>
       </nav>
       <div v-if="canCreate" class="flex flex-wrap items-center gap-2">
-        <AppButton variant="outline" size="xs" @click="show('project')"
-          ><icon-lucide-folder-kanban class="size-3.5" />{{ t.newProject }}</AppButton
-        >
-        <AppButton variant="outline" size="xs" @click="show('folder')"
-          ><icon-lucide-folder-plus class="size-3.5" />{{ t.newFolder }}</AppButton
-        >
         <AppButton v-if="o.current" variant="ghost" size="xs" @click="show('rename')">{{
           t.renameLocation
         }}</AppButton>
@@ -79,35 +74,10 @@ const submit = form.handleSubmit(async (values) => {
         }}</AppButton>
       </div>
     </div>
-    <div
-      v-if="o.children.length"
-      class="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-3"
-    >
-      <button
-        v-for="folder in o.children"
-        :key="folder.id"
-        type="button"
-        class="flex min-w-0 items-center gap-3 rounded-lg border border-border bg-panel p-4 text-start hover:bg-hover"
-        @click="o.navigate(folder.id)"
-      >
-        <icon-lucide-folder-kanban
-          v-if="folder.kind === 'project'"
-          class="size-6 shrink-0 text-primary"
-        /><icon-lucide-folder v-else class="size-6 shrink-0 text-muted" />
-        <span class="min-w-0"
-          ><span class="block truncate text-xs font-medium">{{ folder.name }}</span
-          ><span class="text-2xs text-muted">{{
-            folder.kind === 'project' ? t.project : t.folder
-          }}</span></span
-        >
-      </button>
-    </div>
   </section>
   <AppFormDialog
     v-model:open="open"
-    :heading="
-      mode === 'project' ? t.newProject : mode === 'folder' ? t.newFolder : t.renameLocation
-    "
+    :heading="mode === 'project' ? t.newProject : t.renameLocation"
     :close-label="t.close"
     :error="error"
     @submit="submit"

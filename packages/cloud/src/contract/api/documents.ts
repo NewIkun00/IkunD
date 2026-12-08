@@ -30,6 +30,15 @@ const documentResultSchema = v.object({ document: documentSummarySchema })
 
 /** Documents: listing and creating them, Trash, downloads, uploads, and their images. */
 export const documentsContract = {
+  duplicate: route
+    .meta(at('POST', '/documents/{documentId}/duplicate', { successStatus: 201 }))
+    .input(
+      v.object({
+        params: documentParamsSchema,
+        body: v.object({ name: createDocumentSchema.entries.name })
+      })
+    )
+    .output(documentResultSchema),
   thumbnail: route
     .meta(at('GET', '/documents/{documentId}/thumbnails/{revisionId}'))
     .input(

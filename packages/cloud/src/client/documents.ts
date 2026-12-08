@@ -22,6 +22,9 @@ export function createDocumentRequests(
   sharing: CloudContractClient['sharing']
 ) {
   return {
+    async duplicateDocument(documentId: string, name: string): Promise<DocumentSummary> {
+      return (await contract.duplicate({ params: { documentId }, body: { name } })).document
+    },
     async getDocumentThumbnail(documentId: string, revisionId: string): Promise<string | null> {
       return (await contract.thumbnail({ params: { documentId, revisionId } })).image
     },

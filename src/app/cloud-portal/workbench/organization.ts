@@ -2,9 +2,10 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { CloudAPIError } from '@open-pencil/cloud/client'
-import type { WorkspaceFolder, WorkspaceOrganization } from '@open-pencil/cloud/contract'
+import type { WorkspaceOrganization } from '@open-pencil/cloud/contract'
 import { useMessages } from '@open-pencil/vue/i18n'
 
+import { owningProject, projectPages } from './project'
 import type { Workbench, WorkbenchDocument } from './use'
 
 /** Team-owned organization. Routes name the location; data and permissions come from Cloud. */
@@ -15,32 +16,27 @@ export function useWorkbenchOrganization(workbench: Workbench) {
   const data = shallowRef<WorkspaceOrganization>({ folders: [], placements: [] })
   const loading = ref(false)
   let generation = 0
-  const current = computed(() =>
-    workbench.view.value === 'team'
-      ? (data.value.folders.find((f) => f.id === route.query.folder) ?? null)
-      : null
+  const current = computed(() => {
+    if (workbench.view.value !== 'team' || typeof route.query.folder !== 'string') return null
+    return owningProject(route.query.folder, data.value)
+  })
+  const unfiled = computed(
+    () => workbench.view.value === 'team' && route.query.section === 'unfiled'
   )
+  function navigateUnfiled() {
+    const team = workbench.selected.value
+    if (team) void router.push({ path: '/files', query: { team: team.id, section: 'unfiled' } })
+  }
   const children = computed(() =>
-    workbench.view.value === 'team'
-      ? data.value.folders.filter((f) => f.parentId === (current.value?.id ?? null))
+    workbench.view.value === 'team' && !current.value
+      ? data.value.folders.filter((item) => item.parentId === null)
       : []
   )
-  const breadcrumbs = computed(() => {
-    const path: WorkspaceFolder[] = []
-    let item = current.value
-    const visited = new Set<string>()
-    while (item && !visited.has(item.id)) {
-      visited.add(item.id)
-      path.unshift(item)
-      const parentId = item.parentId
-      item = data.value.folders.find((f) => f.id === parentId) ?? null
-    }
-    return path
-  })
+  const breadcrumbs = computed(() => (current.value ? [current.value] : []))
   function navigate(id: string | null) {
     const team = workbench.selected.value
     if (team)
-      void router.replace({
+      void router.push({
         path: '/files',
         query: { team: team.id, ...(id ? { folder: id } : {}) }
       })
@@ -49,7 +45,7 @@ export function useWorkbenchOrganization(workbench: Workbench) {
     const team = workbench.selected.value,
       run = ++generation
     data.value = { folders: [], placements: [] }
-    if (!team || workbench.view.value !== 'team') {
+    if (!team) {
       loading.value = false
       return
     }
@@ -64,37 +60,29 @@ export function useWorkbenchOrganization(workbench: Workbench) {
     }
   }
   function placement(id: string) {
-    return data.value.placements.find((p) => p.documentId === id)?.folderId ?? null
+    const folderId = data.value.placements.find((p) => p.documentId === id)?.folderId
+    return folderId ? (owningProject(folderId, data.value)?.id ?? null) : null
   }
   function filter(pages: WorkbenchDocument[]) {
     if (workbench.view.value !== 'team' || workbench.search.value.trim()) return pages
-    return pages.filter((p) => placement(p.id) === (current.value?.id ?? null))
-  }
-  function folderPath(id: string) {
-    const names: string[] = []
-    const seen = new Set<string>()
-    let folder = data.value.folders.find((f) => f.id === id)
-    while (folder && !seen.has(folder.id)) {
-      seen.add(folder.id)
-      names.unshift(folder.name)
-      const parentId = folder.parentId
-      folder = data.value.folders.find((f) => f.id === parentId)
-    }
-    return names.join(' / ')
+    if (current.value) return projectPages(current.value.id, data.value, pages)
+    return pages.filter((p) => placement(p.id) === null)
   }
   const destinations = computed(() => [
     { value: 'root', label: t.value.unfiled },
-    ...data.value.folders.map((f) => ({ value: f.id, label: folderPath(f.id) }))
+    ...data.value.folders
+      .filter((item) => item.parentId === null)
+      .map((item) => ({ value: item.id, label: item.name }))
   ])
-  async function create(name: string, kind: 'project' | 'folder') {
+  async function create(name: string) {
     const team = workbench.selected.value
-    if (!team || !workbench.canCreate.value) return false
+    if (!team || !['admin', 'editor'].includes(team.role)) return false
     let id: string | undefined
     const success = await workbench.mutate(async () => {
       const value = await workbench.api.createFolder(team.id, {
         name,
-        kind,
-        parentId: kind === 'project' ? null : (current.value?.id ?? null)
+        kind: 'project',
+        parentId: null
       })
       id = value.id
     })
@@ -142,7 +130,7 @@ export function useWorkbenchOrganization(workbench: Workbench) {
     if (success) await load()
   }
   watch(
-    () => [workbench.selected.value?.id, workbench.view.value],
+    () => workbench.selected.value?.id,
     () => void load(),
     { immediate: true }
   )
@@ -150,6 +138,8 @@ export function useWorkbenchOrganization(workbench: Workbench) {
     data,
     loading,
     current,
+    unfiled,
+    navigateUnfiled,
     children,
     breadcrumbs,
     destinations,

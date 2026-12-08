@@ -1,10 +1,12 @@
+import { useEventListener } from '@vueuse/core'
 import { isEqual } from 'es-toolkit'
 import * as v from 'valibot'
 import { effectScope, onScopeDispose, shallowRef, watch } from 'vue'
 
-import { cloudRoomImages, cloudTicketRelayJoin } from '@open-pencil/cloud/client'
+import { CloudAPIError, cloudRoomImages, cloudTicketRelayJoin } from '@open-pencil/cloud/client'
 import { cloudPresenceSchema } from '@open-pencil/cloud/contract'
 import { type JoinCollabRoom, RELAY_SERVER_PEER, type RoomImageStore } from '@open-pencil/collab'
+import { IS_BROWSER } from '@open-pencil/core/constants'
 import { minOf } from '@open-pencil/std/arrays'
 
 import { leaveRoom, openDocumentRoom, roomForStore } from '@/app/collab/rooms'
@@ -105,7 +107,9 @@ function followSaver(
 
   async function decide() {
     const saver = electCloudSaver(session.presence(), { clientId: session.clientId, canSave })
-    const next = saver === session.clientId
+    // Once the relay cannot keep edits, every writable tab must protect its own local
+    // copy. An elected peer may still be in stale presence during a network outage.
+    const next = canSave && (!store.state.roomKeepsEdits || saver === session.clientId)
     if (next === saving) return
     saving = next
     store.state.autosaveEnabled = next
@@ -115,6 +119,10 @@ function followSaver(
     if (!id) return
     if (!next) {
       await dropCanvasUploads(id)
+      return
+    }
+    if (!store.state.roomKeepsEdits) {
+      if (store.getStorageBinding() && store.hasUnsavedChanges()) await store.saveFigFile()
       return
     }
     if (!(await roomIsCurrent())) return
@@ -143,13 +151,13 @@ function followSaver(
     await kickSyncEngine()
   }
 
-  watch(session.peers, () => void decide(), { immediate: true })
+  watch([session.peers, () => store.state.roomKeepsEdits], () => void decide(), { immediate: true })
   // Edits in a tab that does not save are kept by the room and uploaded by the saver, so the
   // tab neither calls them unsaved nor asks about them on closing.
   watch(
     () => store.hasUnsavedChanges(),
     (dirty) => {
-      if (dirty && saving === false) store.markDocumentSaved()
+      if (dirty && saving === false && store.state.roomKeepsEdits) store.markDocumentSaved()
       const id = documentId()
       if (!dirty && id) void markUploaded(id)
     }
@@ -179,14 +187,22 @@ function followSaver(
  * forwards, so the tab saves only checkpoints and closes without asking. It is in once it answers
  * the tab's state, which it does on every connection, and out once it leaves.
  */
-function followRelay(store: EditorStore, session: RoomSession) {
+function followRelay(store: EditorStore, session: RoomSession, canEdit: boolean) {
+  // WebSocket loss can be noticed after the browser's offline event. Do not wait for
+  // heartbeat expiry before making local saves responsible for these edits.
+  if (IS_BROWSER) {
+    useEventListener(window, 'offline', () => {
+      store.state.roomKeepsEdits = false
+      if (canEdit) store.setReadOnly(false)
+    })
+  }
   const relayOnly = (handler: () => void) => (peerId: string) => {
     if (peerId === RELAY_SERVER_PEER) handler()
   }
   onScopeDispose(
     session.onSynced(
       relayOnly(() => {
-        store.state.roomKeepsEdits = true
+        store.state.roomKeepsEdits = typeof navigator === 'undefined' || navigator.onLine !== false
       })
     )
   )
@@ -245,14 +261,16 @@ export function openCloudDocumentRoom(
     setPermission(store, options.permission)
     setAtStorageLimit(store, options.readOnly === 'storage-limit')
     // A viewer sees the room's edits and makes none, as Figma's view-only files do.
-    store.setReadOnly(!canEdit)
+    // Hold edits until the new room has applied its state; enabling before sync can
+    // replace a freshly drawn layer when the server copy arrives during a role change.
+    store.setReadOnly(true)
     if (!canSave) store.state.autosaveEnabled = false
     onScopeDispose(() => {
       setPermission(store, null)
       setAtStorageLimit(store, false)
       store.setReadOnly(false)
     })
-    followRelay(store, session)
+    followRelay(store, session, canEdit)
     // Someone named, renamed, or saved a checkpoint anywhere: an open history loads it again.
     onScopeDispose(session.onVersionsChanged(() => versionsChanged(store)))
     // Someone changed a comment thread: the tab fetches it from the server, which keeps them.
@@ -260,6 +278,7 @@ export function openCloudDocumentRoom(
     const stopSynced = session.onSynced((peerId) => {
       if (peerId !== RELAY_SERVER_PEER) return
       stopSynced()
+      store.setReadOnly(!canEdit)
       if (!canEdit || session.roomHasDocument()) return
       session.shareDocument()
       // The tab's document is the stored revision unless it was edited first.
@@ -384,13 +403,14 @@ export function stopWithTab(store: EditorStore, room: LiveRoom): void {
  * everyone in the room as they happen; an empty room takes this tab's document once the relay
  * has answered; a viewer's tab is read-only.
  */
-export async function startCloudRoom(store: EditorStore): Promise<void> {
+export async function startCloudRoom(store: EditorStore, resuming = false): Promise<void> {
   const binding = store.getStorageBinding()
   if (
     !binding ||
     !isCloudBinding(binding) ||
     roomForStore(store) ||
     starting.has(store) ||
+    (!resuming && restarting.has(store)) ||
     cloudRoomsRefused.value.has(store)
   ) {
     return
@@ -453,6 +473,15 @@ export function uploadCloudDocument(store: EditorStore): Promise<boolean> {
   return liveRooms.get(store)?.room.upload() ?? uploadStoredDocument(store)
 }
 
+/** An open tab whose permission was revoked keeps its cache but cannot keep editing. */
+function handleRoomAccessFailure(store: EditorStore, error: unknown): boolean {
+  if (!(error instanceof CloudAPIError) || ![401, 403, 404].includes(error.status)) return false
+  setRefused(store, true)
+  setPermission(store, 'view')
+  store.setReadOnly(true)
+  return true
+}
+
 const restarting = new WeakSet<EditorStore>()
 
 /** Takes the tab out of its room, leaving the document it shows as it is. */
@@ -475,7 +504,9 @@ async function rejoinCloudRoom(store: EditorStore): Promise<void> {
   restarting.add(store)
   try {
     leaveCloudRoom(store)
-    await startCloudRoom(store)
+    await startCloudRoom(store, true)
+  } catch (error) {
+    if (!handleRoomAccessFailure(store, error)) throw error
   } finally {
     restarting.delete(store)
   }
@@ -516,11 +547,14 @@ export async function restartCloudRoom(store: EditorStore): Promise<void> {
   restarting.add(store)
   try {
     leaveCloudRoom(store)
+    store.setReadOnly(true)
     // The tab shows what it downloaded: another tab of the document may still write the local copy.
     await reloadStorageDocumentInTab(store, await adoptStoredVersion(binding.documentId))
     // The restore is in the history now; the old room closed before it could say so.
     versionsChanged(store)
-    await startCloudRoom(store)
+    await startCloudRoom(store, true)
+  } catch (error) {
+    if (!handleRoomAccessFailure(store, error)) throw error
   } finally {
     restarting.delete(store)
   }

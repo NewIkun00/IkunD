@@ -5,6 +5,7 @@ import { computed, useTemplateRef, watch } from 'vue'
 
 import { useMessages } from '@open-pencil/vue/i18n'
 
+import { openWorkbench } from '@/app/cloud-portal/editor-navigation'
 import { animationsEnabled } from '@/app/shell/motion'
 import {
   tabBarIsTitleBar,
@@ -51,14 +52,21 @@ watch(
 
 const modelValue = computed({
   get: () => activeTabId.value,
-  set: (id: string) => switchTab(id)
+  set: (id: string) => {
+    if (__OPENPENCIL_CLOUD_SITE__ && tabs.value.find((tab) => tab.id === id)?.isHome) {
+      openWorkbench()
+      return
+    }
+    switchTab(id)
+  }
 })
 
 /** A New file tab, as Figma's + opens: what to create, and the recent files. */
 function createNewTab(event: MouseEvent): void {
   event.preventDefault()
   if (event.currentTarget instanceof HTMLElement) event.currentTarget.blur()
-  openNewFileTab()
+  if (__OPENPENCIL_CLOUD_SITE__) openWorkbench()
+  else openNewFileTab()
 }
 
 function onMiddleClick(e: MouseEvent, tabId: string, isHome: boolean) {

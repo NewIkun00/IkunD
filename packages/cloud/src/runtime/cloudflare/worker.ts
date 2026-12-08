@@ -210,7 +210,7 @@ export function createCloudflareCloud(
           servicesSigningKey: prepared.servicesSigningKey,
           relayURL: config.relayURL ?? defaultRelayURL(config.publicURL),
           onDocumentAccessChanged: (documentId) =>
-            runInBackground(relay(c.env, documentId).closeDocument(documentId)),
+            runInBackground(relay(c.env, documentId).startOver(documentId)),
           onDocumentRestored: (documentId) =>
             runInBackground(relay(c.env, documentId).startOver(documentId)),
           onDocumentTakenDown: (documentId) =>

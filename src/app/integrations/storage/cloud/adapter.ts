@@ -15,6 +15,7 @@ import { findCloudServer } from '@/app/cloud/servers/store'
 import { cloudAPIClient, recheckedCloudConnection } from '@/app/cloud/sessions/connection'
 
 import {
+  StorageConnectionError,
   StorageDocumentInTrashError,
   StorageRevisionConflictError,
   StorageUnavailableError
@@ -54,6 +55,11 @@ async function signedInClient(serverId: string): Promise<CloudAPIClient> {
   const server = findCloudServer(serverId)
   if (!server) throw new StorageUnavailableError('This Cloud server was removed from the app')
   const connection = await recheckedCloudConnection(server)
+  if (connection.state === 'unreachable') {
+    throw new StorageConnectionError(
+      'Cloud is temporarily unreachable; this device keeps the pending save'
+    )
+  }
   if (connection.state !== 'signed-in' || !connection.discovery) {
     throw new StorageUnavailableError(`Sign in to ${cloudServerHost(server.url)} to sync`)
   }
@@ -74,6 +80,7 @@ export function createCloudStorageAdapter(
   runtime: StorageProviderRuntime,
   dependencies: CloudStorageDependencies = defaults
 ): StorageAdapter {
+  const names = new Map<string, { local: string; remote: string }>()
   const serverId = runtime.profileId
   const client = () => dependencies.client(serverId)
 
@@ -115,6 +122,10 @@ export function createCloudStorageAdapter(
 
     async getDocument(id, onProgress, signal) {
       const download = await (await client()).getDocument(id)
+      names.set(id, {
+        local: download.document.name,
+        remote: download.document.name
+      })
       const bytes = await downloadCloudDocument(
         download,
         (input, init) => dependencies.objectFetch(input, init),
@@ -141,18 +152,33 @@ export function createCloudStorageAdapter(
       }
       // The workspace keeps images once; the stored file names them and uploads only those it lacks.
       const document = await prepareCloudDocument(bytes)
+      let knownName =
+        options?.baseName !== undefined
+          ? { local: options.baseName, remote: options.baseName }
+          : names.get(id)
+      if (!knownName) {
+        const initial = (await listed(id))?.name ?? name
+        knownName = { local: initial, remote: initial }
+        names.set(id, knownName)
+      }
       try {
+        const expectedName =
+          name === knownName.local
+            ? knownName.remote
+            : ((await listed(id))?.name ?? knownName.remote)
         const committed = await saveCloudDocument({
           cloud,
           documentId: id,
           document,
-          name,
+          name: name === knownName.local ? undefined : name,
+          expectedName,
           kind,
           baseRevision,
           cover: options?.cover,
           objectFetch: (input, init) => dependencies.objectFetch(input, init),
           onProgress
         })
+        names.set(id, { local: name, remote: committed.name })
         return { revision: committed.currentRevisionId }
       } catch (error) {
         if (revisionConflict(error)) {
@@ -182,6 +208,7 @@ export function createCloudStorageAdapter(
 
     async getDocumentMetadata(id) {
       const document = await listed(id)
+      if (document && !names.has(id)) names.set(id, { local: document.name, remote: document.name })
       return document ? { name: document.name, updatedAt: document.updatedAt } : null
     },
 

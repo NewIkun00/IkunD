@@ -66,6 +66,8 @@ export type DocumentAccessSource = v.InferOutput<typeof documentAccessSourceSche
 export const documentAccessSchema = v.object({
   permission: documentPermissionSchema,
   canManageSharing: v.boolean(),
+  canDelete: v.optional(v.boolean()),
+  canDuplicate: v.optional(v.boolean()),
   sources: v.array(documentAccessSourceSchema)
 })
 export type DocumentAccess = v.InferOutput<typeof documentAccessSchema>
@@ -252,6 +254,7 @@ export const CLOUD_COVER_MAX_BYTES = 8 * 1024 * 1024
  * or an empty list.
  */
 export const updateDocumentSchema = v.object({
+  name: v.optional(createDocumentSchema.entries.name),
   description: v.optional(
     v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(CLOUD_DOCUMENT_DESCRIPTION_MAX_LENGTH)))
   ),
@@ -336,8 +339,9 @@ export const multipartCommitSchema = v.object({
 })
 
 export const commitUploadSchema = v.object({
+  expectedName: v.optional(createDocumentSchema.entries.name),
   checksum: checksumSchema,
-  /** The document title captured with this revision; omitted by older clients. */
+  /** An explicit title change; ordinary saves omit it so external renames survive. */
   name: v.optional(createDocumentSchema.entries.name),
   /** What the uploaded file is, which the document takes; omitted by older clients. */
   kind: v.optional(documentKindSchema),

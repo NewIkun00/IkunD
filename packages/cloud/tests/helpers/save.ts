@@ -1,4 +1,5 @@
 import type { CloudContractClient } from '#cloud/client/contract'
+import type { CommitUploadInput } from '#cloud/contract'
 import type { CloudDatabase, ObjectStore } from '#cloud/server'
 import { zipSync } from 'fflate'
 import { fromUint8Array, toUint8Array } from 'js-base64'
@@ -70,7 +71,8 @@ export async function saveDocument(
   documentId: string,
   baseRevisionId: string | null,
   label: string,
-  cover?: Uint8Array
+  cover?: Uint8Array,
+  metadata?: Pick<CommitUploadInput, 'name' | 'expectedName'>
 ): Promise<string> {
   const { api, database, objects } = saver
   const coverChecksum = cover ? await uploadImage(saver, documentId, cover) : undefined
@@ -101,7 +103,7 @@ export async function saveDocument(
   })
   const committed = await api.documents.commitUpload({
     params: { uploadId: upload.id },
-    body: { checksum, cover: coverChecksum }
+    body: { checksum, cover: coverChecksum, ...metadata }
   })
   const revision = committed.document.currentRevisionId
   if (!revision) throw new Error('The save left no revision')

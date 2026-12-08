@@ -46,7 +46,8 @@ export async function saveCloudDocument(input: {
   >
   documentId: string
   document: PreparedCloudDocument
-  name: string
+  name?: string
+  expectedName?: string
   kind: DocumentSummary['kind']
   baseRevision: string | null
   /** A PNG of the file at `CLOUD_COVER_SIZE` for the gallery and link previews; null for none. */
@@ -75,6 +76,7 @@ export async function saveCloudDocument(input: {
     return cloud.commitUpload(upload.uploadId, {
       checksum: document.checksum,
       name: input.name,
+      expectedName: input.expectedName,
       kind: input.kind,
       multipart: upload.multipart,
       cover: cover?.checksum,

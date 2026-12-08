@@ -157,7 +157,7 @@ async function startConfiguredServer(
     enrollment,
     servicesSigningKey,
     relayURL: config.relayURL ?? defaultRelayURL(config.publicURL),
-    onDocumentAccessChanged: (documentId) => relay.closeDocument(documentId),
+    onDocumentAccessChanged: (documentId) => relay.startOver(documentId),
     onDocumentRestored: (documentId) => relay.startOver(documentId),
     onDocumentTakenDown: (documentId) => relay.closeDocument(documentId),
     onDocumentVersionsChanged: (documentId) => relay.announceVersions(documentId),

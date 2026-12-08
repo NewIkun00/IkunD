@@ -30,6 +30,8 @@ export type LocalCanvasMeta = LocalCanvasLocation & {
   lastOpenedAt?: string
   /** The provider revision the local bytes were edited from, when the provider tracks them. */
   remoteRevision?: string | null
+  /** Last uploaded/downloaded file title, retained even when the server retitles the page. */
+  lastSyncedName?: string
   /** The newer provider revision found when an upload conflicted, kept until resolved. */
   conflictRevision?: string | null
 }

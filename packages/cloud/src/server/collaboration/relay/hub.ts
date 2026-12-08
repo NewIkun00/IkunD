@@ -10,8 +10,7 @@ import { COLLAB_ACTIONS, MAX_COLLAB_MESSAGE_BYTES, RELAY_SERVER_PEER } from '@op
 import { DEADLINE_MS, SECOND_MS } from '@open-pencil/std/timing'
 
 import { createAgentToolCalls, mayHostTools, toolRequest } from './agent-tools'
-import type { RelayAuthorization } from './authorize'
-import { stampAwareness } from './awareness'
+import { ticketIds, type RelayAuthorization } from './authorize'
 import { compactionDue } from './compaction'
 import {
   openRelayConnection,
@@ -23,7 +22,8 @@ import {
 } from './connection'
 import { beginRoomLoad, RoomLoadRefusedError } from './loads'
 import { openRoomLog } from './log'
-import type { CollaborationRelayOptions, RelayErrorIds } from './options'
+import { createRoomMessageQueue, peerAwareness, peerMaySend } from './messages'
+import type { CollaborationRelayOptions } from './options'
 import type { RelayPeerState } from './resume'
 import {
   answerAsServer,
@@ -49,14 +49,6 @@ const COMPACTION_ANSWER_MS = 30 * SECOND_MS
 const NOTHING_HELD = new Uint8Array([0])
 
 export type { RelayConnection, RelaySocket } from './connection'
-
-/** A verified ticket's document, and its person when they signed in rather than came as a guest. */
-function ticketIds({ documentId, principal }: RelayAuthorization): RelayErrorIds {
-  return principal.kind === 'user' ? { documentId, userId: principal.userId } : { documentId }
-}
-
-/** Messages a viewer may send; their document writes never leave the relay. */
-const VIEWER_ACTIONS = new Set<string>([COLLAB_ACTIONS.syncStep1, COLLAB_ACTIONS.awareness])
 
 export type CollaborationRelay = ReturnType<typeof createCollaborationRelay>
 
@@ -249,7 +241,12 @@ export function createCollaborationRelay(options: CollaborationRelayOptions) {
     sendAll(deliverable(recipients.flatMap((peer) => (peer ? [peer] : []))), frame)
   }
 
-  function handleMessage(
+  const messageQueue = createRoomMessageQueue(processMessage, (error, room) =>
+    report('Handling a collaboration message failed', error, room.identity)
+  )
+  const handleMessage = messageQueue.handle
+
+  async function processMessage(
     room: Room,
     content: RoomContent | null,
     peer: RelayPeer,
@@ -257,10 +254,8 @@ export function createCollaborationRelay(options: CollaborationRelayOptions) {
     target: string | null,
     payload: Uint8Array
   ) {
-    const readOnly = peer.authorization.permission === 'view'
-    if (readOnly && !VIEWER_ACTIONS.has(namespace)) return
-    // Only the server says the history or the comments changed.
-    if (namespace === COLLAB_ACTIONS.versions || namespace === COLLAB_ACTIONS.comments) return
+    if (rooms.get(room.id) !== room) return
+    if (!peerMaySend(peer, namespace)) return
     // Apps' tool calls pass between the relay and one editor, never from peer to peer.
     if (namespace === COLLAB_ACTIONS.agentTools) {
       if (target === RELAY_SERVER_PEER) agentTools.receive(peer, payload)
@@ -269,21 +264,16 @@ export function createCollaborationRelay(options: CollaborationRelayOptions) {
 
     let forwarded = payload
     if (namespace === COLLAB_ACTIONS.awareness) {
-      const stamped = stampAwareness(payload, peer.authorization, (clientId) =>
-        [...room.peers.values()].some(
-          (other) => other !== peer && other.presenceClients.has(clientId)
-        )
-      )
-      const known = peer.presenceClients.size
-      for (const clientId of stamped.claimed) peer.presenceClients.add(clientId)
-      if (peer.presenceClients.size !== known) remember(peer)
-      if (!stamped.update) return
-      forwarded = stamped.update
+      const update = peerAwareness(room, peer, payload, remember)
+      if (!update) return
+      forwarded = update
     }
 
     if (target === RELAY_SERVER_PEER) {
       if (!content) return
+      if (namespace === COLLAB_ACTIONS.syncStep1 && !(await persist(room))) return
       if (answerAsServer(content, peer, namespace, payload, maximumRoomBytes)) {
+        await persist(room)
         changed(room, content)
       } else {
         // A copy that did not shrink the room may leave deletions taken while it was asked for.
@@ -293,11 +283,10 @@ export function createCollaborationRelay(options: CollaborationRelayOptions) {
     }
     if (updatesDocument(namespace)) {
       if (!content || !applyToRoom(content, peer, namespace, payload, maximumRoomBytes)) return
-      // The room took the update, so it is saved whatever forwarding meets; editors get it
-      // before any request for a copy that counts it.
-      schedulePersist(room)
+      // Persist before forwarding so access changes cannot discard an edit another peer saw.
+      if (!(await persist(room)) || rooms.get(room.id) !== room) return
       forward(room, peer, namespace, target, forwarded)
-      askForCompaction(room, content)
+      changed(room, content)
       return
     }
     forward(room, peer, namespace, target, forwarded)
@@ -436,9 +425,20 @@ export function createCollaborationRelay(options: CollaborationRelayOptions) {
   }
 
   async function leaveRoom(room: Room) {
+    const pendingClose = closing.get(room.id)
+    if (pendingClose) {
+      await pendingClose
+      return
+    }
     if (room.peers.size > 0 || rooms.get(room.id) !== room) return
-    rooms.delete(room.id)
-    const saved = saveAndClose(room)
+    // Socket close may follow its final frame in the same task. Drain accepted frames
+    // before removing the room or writing its closing snapshot.
+    const saved = (async () => {
+      await messageQueue.drain(room)
+      if (room.peers.size > 0 || rooms.get(room.id) !== room) return
+      rooms.delete(room.id)
+      await saveAndClose(room)
+    })()
     closing.set(room.id, saved)
     try {
       await saved

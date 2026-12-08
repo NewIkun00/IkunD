@@ -91,6 +91,7 @@ export function createDocumentUploads(
       images: revisionImages,
       cover,
       name,
+      expectedName,
       kind
     }: {
       userId: string
@@ -106,6 +107,7 @@ export function createDocumentUploads(
       storageObjectId: string
       images: CommitUploadInput['images']
       cover: CommitUploadInput['cover']
+      expectedName: CommitUploadInput['expectedName']
       name: CommitUploadInput['name']
       kind: CommitUploadInput['kind']
     }
@@ -120,10 +122,13 @@ export function createDocumentUploads(
     if (lockedUpload.status !== 'finalizing') throw new UploadInvalidError()
     const document = await transaction
       .selectFrom('document')
-      .select(['currentRevisionId'])
+      .select(['currentRevisionId', 'name'])
       .where('id', '=', upload.documentId)
       .forUpdate()
       .executeTakeFirstOrThrow()
+    if (name !== undefined && expectedName !== undefined && document.name !== expectedName) {
+      throw new DocumentConflictError()
+    }
     if (document.currentRevisionId !== upload.baseRevisionId) {
       throw new DocumentConflictError()
     }
@@ -317,6 +322,7 @@ export function createDocumentUploads(
                   images: input.images,
                   cover: input.cover,
                   name: input.name,
+                  expectedName: input.expectedName,
                   kind: input.kind
                 })
               )

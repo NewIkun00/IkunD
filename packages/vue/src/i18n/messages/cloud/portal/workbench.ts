@@ -90,16 +90,17 @@ export const workbenchMessageDefaults = {
   newProject: 'New project',
   newFolder: 'New folder',
   renameLocation: 'Rename',
-  deleteEmptyLocation: 'Delete empty location',
+  deleteEmptyLocation: 'Delete empty project',
   deleteLocationHint:
-    'Only an empty project or folder can be deleted. Move its pages and subfolders first.',
-  folderNotEmpty: 'This project or folder is not empty. Move its pages and subfolders first.',
+    'Only empty projects can be deleted. Move their pages first; pages in Trash must be restored or permanently deleted.',
+  folderNotEmpty:
+    'This project still contains pages, including any in Trash. Move or permanently delete them first.',
   location: 'Location',
   teamHome: 'Team home',
   unfiled: 'Unfiled pages',
   movePage: 'Move page',
   organizationHint:
-    'Projects and folders inherit team access. Moving a page keeps its existing sharing permissions.',
+    'Projects inherit team access. Moving a page keeps its existing sharing permissions.',
   roleAdminDescription:
     'Manage the team and members; create, edit, share, delete and permanently delete pages.',
   roleTeamEditorDescription:
@@ -114,5 +115,44 @@ export const workbenchMessageDefaults = {
     'This invitation applies only to this page and does not add the person to the team.',
   permissionCombinedHint:
     'Access is combined across team membership and direct page sharing. A view-only invitation does not reduce an existing editing permission.',
-  permissionsTitle: 'What this permission allows'
+  permissionsTitle: 'What this permission allows',
+  allProjects: 'All projects',
+  projectList: 'Projects',
+  projectListEmpty: "Your team's projects appear here.",
+  openProject: 'Open project',
+  pagesLabel: 'pages',
+  projectsDescription:
+    "Organize your team's design pages into projects. Open a project to continue designing.",
+  noProjects: 'Create your first project',
+  switchTeam: 'Switch team',
+  searchWorkspace: 'Search pages and projects',
+  accountMenu: 'Account menu',
+  sortBy: 'Sort by',
+  lastModified: 'Last modified',
+  displayMode: 'Display mode',
+  gridView: 'Grid view',
+  listView: 'List view',
+  allTypes: 'All types',
+  filterType: 'Page type',
+  trash: 'Trash',
+  pageActions: 'Page actions',
+  checkingAccess: 'Checking permissions…',
+  renamePage: 'Rename page',
+  duplicatePage: 'Duplicate page',
+  trashPage: 'Move to Trash',
+  purgePage: 'Delete permanently',
+  restorePage: 'Restore',
+  pageName: 'Page name',
+  copySuffix: ' (copy)',
+  duplicateHint:
+    'Copies the latest saved design and its images into the same project. The copy has independent sharing settings.',
+  trashConfirmHint:
+    "Move this page to the team's Trash? It can be restored to its original project before automatic deletion.",
+  purgeHint:
+    'This permanently deletes the page and its saved versions. It cannot be restored. Type the page name to confirm.',
+  trashHint:
+    'Pages you can restore in this team appear here. Restoring returns a page to its original project. Pages are automatically deleted on the dates shown.',
+  trashEmpty: 'Trash is empty',
+  deletedAt: 'Deleted on',
+  autoPurgeAt: 'Automatically deleted on'
 }

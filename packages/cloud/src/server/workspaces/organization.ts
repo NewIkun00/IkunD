@@ -128,19 +128,30 @@ export function createWorkspaceOrganization(database: Kysely<CloudDatabase>) {
       await database.transaction().execute(async (tx) => {
         await access(tx, userId, workspaceId, true)
         await folder(tx, workspaceId, folderId)
-        const child = await tx
+        const entries = await tx
           .selectFrom('workspaceFolder')
-          .select('id')
-          .where('parentId', '=', folderId)
-          .executeTakeFirst()
+          .select(['id', 'parentId'])
+          .where('workspaceId', '=', workspaceId)
+          .execute()
+        const ids = new Set([folderId])
+        const pending = [folderId]
+        for (const parent of pending) {
+          for (const entry of entries) {
+            if (entry.parentId === parent && !ids.has(entry.id)) {
+              ids.add(entry.id)
+              pending.push(entry.id)
+            }
+          }
+        }
         const document = await tx
           .selectFrom('documentFolder')
           .innerJoin('document', 'document.id', 'documentFolder.documentId')
           .select('documentId')
-          .where('folderId', '=', folderId)
+          .where('folderId', 'in', [...ids])
           .where('document.purgedAt', 'is', null)
           .executeTakeFirst()
-        if (child || document) throw new WorkspaceNotEmptyError('documents')
+        if (document) throw new WorkspaceNotEmptyError('documents')
+        // Removing an empty project also removes its legacy empty folder records atomically.
         await tx.deleteFrom('workspaceFolder').where('id', '=', folderId).execute()
       })
     },

@@ -63,6 +63,11 @@ export async function editVersion(
  */
 export async function restoreVersion(store: EditorStore, version: DocumentVersion): Promise<void> {
   const { document, target } = targetOf(store)
+  // Preserve the version being replaced as a checkpoint, including its images. If that
+  // upload fails, keep the current work on screen instead of discarding it during restore.
+  if (!(await uploadCloudDocument(document))) {
+    throw new Error('The current document could not be saved before restoring the version')
+  }
   await target.client.restoreDocumentVersion(target.documentId, version.id)
   closeVersionHistory(document)
   await restartCloudRoom(document)
@@ -79,7 +84,12 @@ export async function duplicateVersion(
     name
   })
   await openStorageDocumentInNewTab(
-    { id: copy.id, name: copy.name, updatedAt: copy.updatedAt, revision: copy.currentRevisionId },
+    {
+      id: copy.id,
+      name: copy.name,
+      updatedAt: copy.updatedAt,
+      revision: copy.currentRevisionId
+    },
     binding
   )
 }

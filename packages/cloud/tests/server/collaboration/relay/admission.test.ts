@@ -8,6 +8,7 @@ import {
   textOfSyncReply,
   textUpdate,
   until,
+  waitForRelayState,
   user,
   type RelayTicketOptions
 } from '#cloud-tests/helpers/relay'
@@ -105,6 +106,8 @@ describe('collaboration relay admission', () => {
       token: await relayTicket({ documentId, permission: 'edit', principal: user('mallory') })
     })
     await until(() => alice.closed !== null)
+    await waitForRelayState(alice)
+    await until(() => alice.closed !== null)
     expect(alice.closed?.code).toBe(RELAY_CLOSE.unauthorized)
   })
 
@@ -125,6 +128,7 @@ describe('collaboration relay admission', () => {
       target: null,
       payload: new Uint8Array(8_192)
     })
+    await until(() => alice.closed !== null)
     expect(alice.closed?.code).toBe(RELAY_CLOSE.messageTooLarge)
   })
 
@@ -141,6 +145,7 @@ describe('collaboration relay admission', () => {
     for (let index = 0; index < 4; index++) send()
     expect(alice.closed).toBeNull()
     send()
+    await until(() => alice.closed !== null)
     expect(alice.closed?.code).toBe(RELAY_CLOSE.messageTooLarge)
 
     const bob = await join(hub, { permission: 'view' })
@@ -150,6 +155,8 @@ describe('collaboration relay admission', () => {
       target: RELAY_SERVER_PEER,
       payload: Y.encodeStateVector(new Y.Doc())
     })
+    await until(() => bob.messages(COLLAB_ACTIONS.syncReply).length > 0)
+    await until(() => bob.messages(COLLAB_ACTIONS.syncReply).length > 0)
     const [reply] = bob.messages(COLLAB_ACTIONS.syncReply)
     expect(textOfSyncReply(reply?.payload ?? new Uint8Array())).toHaveLength(4_000)
   })
@@ -189,6 +196,7 @@ describe('collaboration relay admission', () => {
     send(deletion)
     expect(alice.closed).toBeNull()
     // The full room asked Alice for her whole copy, which no longer holds what she deleted.
+    await waitForRelayState(alice)
     expect(alice.messages(COLLAB_ACTIONS.syncStep1)).toHaveLength(2)
     answer(editor)
     send(change(() => text.insert(0, 'y'.repeat(1_200))))
@@ -201,6 +209,7 @@ describe('collaboration relay admission', () => {
       target: RELAY_SERVER_PEER,
       payload: Y.encodeStateVector(new Y.Doc())
     })
+    await until(() => bob.messages(COLLAB_ACTIONS.syncReply).length > 0)
     const [reply] = bob.messages(COLLAB_ACTIONS.syncReply)
     expect(textOfSyncReply(reply?.payload ?? new Uint8Array())).toBe('y'.repeat(1_200))
   })
@@ -224,6 +233,7 @@ describe('collaboration relay admission', () => {
         payload: deletions
       })
     }
+    await until(() => alice.closed !== null)
     expect(alice.closed?.code).toBe(RELAY_CLOSE.messageTooLarge)
   })
 
@@ -237,6 +247,7 @@ describe('collaboration relay admission', () => {
       target: null,
       payload: update.subarray(0, -1)
     })
+    await until(() => alice.closed !== null)
     expect(alice.closed?.code).toBe(RELAY_CLOSE.protocol)
   })
 
@@ -249,6 +260,7 @@ describe('collaboration relay admission', () => {
       target: null,
       payload: new Uint8Array([255, 255, 255])
     })
+    await until(() => alice.closed !== null)
     expect(alice.closed?.code).toBe(RELAY_CLOSE.protocol)
   })
 })

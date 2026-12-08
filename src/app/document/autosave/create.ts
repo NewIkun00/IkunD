@@ -20,6 +20,8 @@ type AutosaveOptions = {
   saveCurrentDocument: (version: number) => Promise<void>
   /** An automatic save failed; nobody is waiting on it to say so. */
   onFailed?: (error: unknown) => void
+  /** The page lifecycle, injectable for runtimes without a DOM. */
+  page?: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'> | null
 }
 
 export function createAutosave({
@@ -29,7 +31,8 @@ export function createAutosave({
   hasWritableSource,
   hasCheckpoint = () => true,
   saveCurrentDocument,
-  onFailed
+  onFailed,
+  page = typeof document === 'undefined' ? null : document
 }: AutosaveOptions) {
   let requestedVersion: number | null = null
   let saving: Promise<void> | null = null
@@ -97,6 +100,13 @@ export function createAutosave({
     }
   )
 
+  // A hidden tab may be frozen before its checkpoint timer runs. Start the local write
+  // while it can still execute; beforeunload remains a guard, not an async save guarantee.
+  const flushWhenHidden = () => {
+    if (page?.visibilityState === 'hidden') saveInBackground(currentVersion())
+  }
+  page?.addEventListener('visibilitychange', flushWhenHidden)
+
   return {
     requestSave,
     disposeAutosave() {
@@ -104,6 +114,7 @@ export function createAutosave({
       requestedVersion = null
       stop()
       stopKept()
+      page?.removeEventListener('visibilitychange', flushWhenHidden)
     }
   }
 }

@@ -118,7 +118,7 @@ export function createDocumentTrash(
         rows.map((row) => row.deletedBy)
       )
       return rows.flatMap(({ createdBy, deletedAt, deletedBy, role, ...row }) => {
-        if (deletedAt === null) return []
+        if (deletedAt === null || !workspaceRoleCan(role, { document: ['delete'] })) return []
         const deleted = new Date(deletedAt)
         const deleterName = deletedBy === null ? undefined : names.get(deletedBy)
         return {

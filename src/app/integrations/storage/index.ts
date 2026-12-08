@@ -11,6 +11,7 @@ export { createS3StorageAdapter } from './s3/adapter'
 export type { S3StorageAdapter } from './s3/adapter'
 export type { S3CompatibleConfig, S3ConnectionResult } from './s3/types'
 export {
+  StorageConnectionError,
   StorageDocumentInTrashError,
   StorageRevisionConflictError,
   StorageUnavailableError

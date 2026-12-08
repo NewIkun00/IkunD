@@ -20,12 +20,13 @@ import { evictLocalFigCache } from '@/app/storage/cache-eviction'
 import { getLocalCanvasStore } from '@/app/storage/local-store'
 import { getOutbox } from '@/app/storage/sync/outbox'
 import { setUploadProgress } from '@/app/storage/sync/progress'
+import { recoverPendingStorageJobs } from '@/app/storage/sync/recover'
+import { storageSyncRetriesAutomatically } from '@/app/storage/sync/retry'
 import { setPendingSyncCount, setSyncUI, syncUIState } from '@/app/storage/sync/status'
 import { isParkedJob, PARKED_ATTEMPT_AT, type OutboxJob } from '@/app/storage/sync/types'
 import { emitStorageWorkspaceEvent } from '@/app/storage/workspace/events'
 
-const MAX_ATTEMPTS = 8
-
+let recoveredPending = false
 let pumping = false
 let wakeTimer: ReturnType<typeof setTimeout> | null = null
 let onlineBound = false
@@ -48,17 +49,6 @@ export function nextSyncWakeDelay(jobs: OutboxJob[], now = Date.now()): number |
   return nextAt === PARKED_ATTEMPT_AT ? null : Math.max(250, nextAt - now)
 }
 
-function isPermanentError(error: unknown): boolean {
-  if (!(error instanceof Error)) return false
-  const msg = error.message.toLowerCase()
-  return (
-    msg.includes('403') ||
-    msg.includes('401') ||
-    msg.includes('access denied') ||
-    msg.includes('invalid access key')
-  )
-}
-
 async function runJob(job: OutboxJob): Promise<void> {
   const store = getLocalCanvasStore()
   const meta = await store.getMeta(job.canvasId)
@@ -70,7 +60,10 @@ async function runJob(job: OutboxJob): Promise<void> {
     // Keep the tombstoned row: reconcile purges it once the remote listing
     // confirms the object is gone. Removing it here opened a race where a
     // concurrent reconcile re-seeded the canvas from a stale remote listing.
-    await store.updateMeta(job.canvasId, { syncStatus: 'synced', lastSyncError: null })
+    await store.updateMeta(job.canvasId, {
+      syncStatus: 'synced',
+      lastSyncError: null
+    })
     return
   }
 
@@ -100,14 +93,21 @@ async function runJob(job: OutboxJob): Promise<void> {
       ({ transferredBytes, totalBytes }) => {
         if (totalBytes) setUploadProgress(job.canvasId, transferredBytes / totalBytes)
       },
-      { baseRevision: meta.remoteRevision ?? null, cover }
+      {
+        baseRevision: meta.remoteRevision ?? null,
+        baseName: meta.lastSyncedName ?? meta.name,
+        cover
+      }
     )
   } finally {
     setUploadProgress(job.canvasId, null)
   }
   // Later local edits build on what was just stored, even when they arrived mid-upload.
   if (written.revision !== null) {
-    await store.updateMeta(job.canvasId, { remoteRevision: written.revision })
+    await store.updateMeta(job.canvasId, {
+      remoteRevision: written.revision,
+      lastSyncedName: meta.name
+    })
   }
   // Only mark synced if still on this revision and no other pending work for newer rev
   const latest = await store.getMeta(job.canvasId)
@@ -217,6 +217,10 @@ async function pumpOnce(): Promise<void> {
       return
     }
     if (error instanceof StorageUnavailableError) {
+      await getLocalCanvasStore().updateMeta(job.canvasId, {
+        syncStatus: 'error',
+        lastSyncError: message
+      })
       await outbox.update({
         ...job,
         nextAttemptAt: PARKED_ATTEMPT_AT
@@ -226,7 +230,7 @@ async function pumpOnce(): Promise<void> {
     }
 
     const attempts = job.attempts + 1
-    const permanent = isPermanentError(error) || attempts >= MAX_ATTEMPTS
+    const permanent = !storageSyncRetriesAutomatically(error, attempts)
     console.warn('[Storage sync] job failed:', job.type, job.canvasId, message)
 
     if (permanent) {
@@ -255,6 +259,9 @@ async function pumpOnce(): Promise<void> {
       syncStatus: 'pending',
       lastSyncError: message
     })
+    // Publish the failure after its metadata commits: a pending-count change is not
+    // guaranteed, so the document status must be refreshed even for a transient failure.
+    setSyncUI('error', message.slice(0, 120))
     // Wake for the next ready job across the whole queue — not this job's
     // full backoff, which starved other jobs that were ready sooner.
     const all = await outbox.list()
@@ -290,6 +297,10 @@ export async function kickSyncEngine(): Promise<void> {
   pumping = true
   let pumpFailed = false
   try {
+    if (!recoveredPending) {
+      await recoverPendingStorageJobs(getLocalCanvasStore(), getOutbox())
+      recoveredPending = true
+    }
     // Drain a few jobs per kick to avoid long tight loops blocking the tab.
     for (let i = 0; i < 3; i++) {
       const before = (await getOutbox().list()).length
@@ -329,7 +340,7 @@ export async function resumeStorageSync(): Promise<void> {
   const outbox = getOutbox()
   const jobs = await outbox.list()
   const now = Date.now()
-  await Promise.all(jobs.map((job) => outbox.update({ ...job, nextAttemptAt: now })))
+  await Promise.all(jobs.map((job) => outbox.update({ ...job, attempts: 0, nextAttemptAt: now })))
   if (jobs.length > 0) setSyncUI('syncing')
   void kickSyncEngine()
 }

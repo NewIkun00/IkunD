@@ -88,6 +88,8 @@ export async function resolveDocumentAccess(
   return {
     permission,
     canManageSharing: grantsAllow(grants, { document: ['share'] }),
+    canDelete: grantsAllow(grants, { document: ['delete'] }),
+    canDuplicate: grantsAllow(grants, { document: ['create'] }),
     sources: grants.map((grant) => grant.source)
   }
 }

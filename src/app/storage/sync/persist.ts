@@ -1,9 +1,10 @@
+import { IS_BROWSER } from '@open-pencil/core/constants'
 import { extractFigThumbnailFromReader } from '@open-pencil/fig'
 
 import { storageLocationOf } from '@/app/integrations/storage/location'
 import type { StorageLocation } from '@/app/integrations/storage/types'
 import { evictLocalFigCache } from '@/app/storage/cache-eviction'
-import { getLocalCanvasStore } from '@/app/storage/local-store'
+import { getLocalCanvasStore, isLocalCanvasStoreMemoryFallback } from '@/app/storage/local-store'
 import type { LocalCanvasStore } from '@/app/storage/local-store/store'
 import { enqueuePutCanvas } from '@/app/storage/sync/engine'
 import { emitStorageWorkspaceEvent } from '@/app/storage/workspace/events'
@@ -46,6 +47,11 @@ export async function persistStorageCanvasLocally(
   const runtime = dependencies ?? {
     store: getLocalCanvasStore(),
     enqueueCanvas: enqueuePutCanvas
+  }
+  if (!dependencies && IS_BROWSER && isLocalCanvasStoreMemoryFallback()) {
+    throw new Error(
+      'Browser storage is unavailable. Keep this tab open and export a local .fig copy before closing.'
+    )
   }
   const thumbnailBytes = await figThumbnail(options.figBytes)
   const metadata = await runtime.store.writeCanvas({

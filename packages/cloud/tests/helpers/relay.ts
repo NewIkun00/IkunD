@@ -22,7 +22,12 @@ import {
 import { SignJWT } from 'jose'
 import * as Y from 'yjs'
 
-import { decodeRoomUpdate, MAX_COLLAB_MESSAGE_BYTES } from '@open-pencil/collab'
+import {
+  COLLAB_ACTIONS,
+  RELAY_SERVER_PEER,
+  decodeRoomUpdate,
+  MAX_COLLAB_MESSAGE_BYTES
+} from '@open-pencil/collab'
 
 export const relaySecret = 'relay-test-secret-at-least-32-characters'
 
@@ -230,4 +235,18 @@ export function textOfSyncReply(reply: Uint8Array) {
 /** A test client's socket as the agent pairing hub takes it, which keeps no relay peer state. */
 export function pairingSocket(socket: RelaySocket): PairingSocket {
   return { send: (data) => socket.send(data), close: (code, reason) => socket.close(code, reason) }
+}
+
+/** A real sync round trip observes all preceding document frames and their durable writes. */
+export async function waitForRelayState(client: TestRelayClient) {
+  const count = client.messages(COLLAB_ACTIONS.syncReply).length
+  client.send({
+    type: 'message',
+    namespace: COLLAB_ACTIONS.syncStep1,
+    target: RELAY_SERVER_PEER,
+    payload: Y.encodeStateVector(new Y.Doc())
+  })
+  await until(
+    () => client.closed !== null || client.messages(COLLAB_ACTIONS.syncReply).length > count
+  )
 }

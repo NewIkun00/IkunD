@@ -1,6 +1,7 @@
 import { once } from 'es-toolkit'
 import { createRouter, createWebHistory } from 'vue-router'
 
+import { workbenchAddress } from '@/app/cloud-portal/editor-navigation'
 import { homeLocation } from '@/app/home/location'
 
 /**
@@ -57,5 +58,15 @@ const router = createRouter({
     }
   ]
 })
+
+// Internal navigation does not run main.ts again. Keep every home fallback on the
+// same platform workbench, including closing the last document and keyboard tab switching.
+if (__OPENPENCIL_CLOUD_SITE__) {
+  router.beforeEach((to, from) => {
+    if (to.path !== '/') return
+    globalThis.location.assign(workbenchAddress(to.query.returnTo ?? from.query.returnTo))
+    return false
+  })
+}
 
 export default router

@@ -54,6 +54,7 @@ import { requireWorkspaceFolder } from '#cloud/server/workspaces/organization'
 import { isEmptyObject } from 'es-toolkit'
 import type { Kysely } from 'kysely'
 
+import { createDocumentCopy } from './copy'
 import { createDocumentThumbnail } from './thumbnail'
 
 export type DocumentServiceOptions = {
@@ -93,6 +94,10 @@ async function holdsDocumentId(
  */
 function documentChanges(input: UpdateDocumentInput): DocumentUpdate {
   const changes: DocumentUpdate = {}
+  if (input.name !== undefined) {
+    changes.name = input.name
+    changes.updatedAt = new Date()
+  }
   if (input.description !== undefined) changes.description = input.description || null
   if (input.license !== undefined) changes.license = input.license
   if (input.credits !== undefined) {
@@ -212,6 +217,7 @@ export function createDocumentService(
       }
     },
 
+    duplicate: createDocumentCopy(database),
     async access(userId: string, documentId: string) {
       const access = await resolveDocumentAccess(database, userId, documentId)
       if (!access) throw new DocumentNotFoundError()

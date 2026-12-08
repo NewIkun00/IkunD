@@ -9,6 +9,7 @@ import {
   createCollaborationTicketService,
   createDocumentSharingService
 } from '#cloud/server'
+import { advanceDocumentAccess } from '#cloud/server/collaboration/access'
 import * as Y from 'yjs'
 
 import {
@@ -65,6 +66,56 @@ async function seed() {
 }
 
 describe('collaboration relay with issued tickets', () => {
+  test('persists an edit before forwarding it, so a permission change retains visible work', async () => {
+    const context = await seed()
+    let relay: ReturnType<typeof createCollaborationRelay> | undefined
+    try {
+      relay = createCollaborationRelay({
+        authSecret,
+        store: context.store,
+        maximumMessageBytes: 1_048_576,
+        maximumConnectionsPerRoom: 100,
+        persistDelayMs: 60_000
+      })
+      const ownerTicket = await context.tickets.issueUserTicket(
+        { userId: 'owner', name: 'Owner', email: 'owner@example.com' },
+        context.documentId
+      )
+      const viewerTicket = await context.tickets.issueUserTicket(
+        { userId: 'viewer', name: 'Viewer', email: 'viewer@example.com' },
+        context.documentId
+      )
+      const active = relay
+      const editor = connectTestClient((socket) => active.connect(socket))
+      const viewer = connectTestClient((socket) => active.connect(socket))
+      editor.send({ type: 'auth', token: ownerTicket.token })
+      viewer.send({ type: 'auth', token: viewerTicket.token })
+      await until(() => editor.peerId() !== undefined && viewer.peerId() !== undefined)
+      const document = new Y.Doc()
+      document.getText('t').insert(0, 'Visible before permission change')
+      editor.send({
+        type: 'message',
+        namespace: COLLAB_ACTIONS.yjsUpdate,
+        target: null,
+        payload: Y.encodeStateAsUpdateV2(document)
+      })
+      await until(() => viewer.messages(COLLAB_ACTIONS.yjsUpdate).length > 0)
+      await context.runtime.database
+        .transaction()
+        .execute((tx) => advanceDocumentAccess(tx, context.documentId))
+      const saved = await context.store.load({ documentId: context.documentId, roomEpoch: 1 })
+      const restored = new Y.Doc()
+      if (saved.snapshot) Y.applyUpdate(restored, saved.snapshot)
+      for (const update of saved.updates) Y.applyUpdate(restored, update)
+      expect(restored.getText('t').toString()).toBe('Visible before permission change')
+      restored.destroy()
+      document.destroy()
+    } finally {
+      await relay?.close()
+      await context.runtime.close()
+    }
+  })
+
   test('admits ticket holders and keeps the room in PostgreSQL across relay restarts', async () => {
     const context = await seed()
     try {

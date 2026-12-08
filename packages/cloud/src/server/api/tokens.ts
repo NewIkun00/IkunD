@@ -23,6 +23,7 @@ const { read, write } = tokenRoutes
 type TokenRoutesOf<Contract> = Partial<Record<keyof Contract & string, TokenRoute>>
 
 export const documentTokenRoutes = {
+  duplicate: write.document,
   thumbnail: read.document,
   listShared: read.account,
   listTrash: read.account,

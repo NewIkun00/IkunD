@@ -126,3 +126,57 @@ Git 迁移工程，数据迁移必须另外做。请通过可信私密通道传�
 - 邀请无法接受：登录邮箱必须与邀请邮箱一致，确认链接 fragment 未被代理或复制过程丢弃。
 - 403：核对团队角色和画板权限，开发权限按设计不可编辑。
 - 更换源码后页面仍旧：确认重建的是 Cloud 前端，并已同步到运行目录；清理浏览器站点缓存后重新登录。
+
+## 保存、离线恢复与历史版本（2026-12-08）
+
+编辑器名称旁的云状态可点击查看详情。上传中、仅保存在此设备、离线、上传失败、冲突、回收站和已上传是不同状态；失败后本地内容和待上传任务会保留。“重试”会重新开始重试计数，临时断网、后端不可达和 5xx 错误会按退避策略继续重试，间隔上限约一分钟。登录失效或权限拒绝需要先恢复登录/权限，不会绕过鉴权覆盖服务端。
+
+- 普通自动保存等待约 3 秒；持续编辑的最长等待为 60 秒。协作服务正在持久化实时编辑时，完整文件检查点约每 60 秒写一次；失去协作连接后会主动保存本地文件。页面切入后台时也会提前触发检查点。
+- 已打开并缓存的页面可以通过原来的 /documents/:id 地址在断网时重新打开，优先恢复本机尚未上传的内容；恢复网络后自动补传。使用同一浏览器配置和同一站点地址。首次安装后，离线缓存需完成并在下次导航接管；从未打开的页面、未缓存的字体和历史版本不能凭空离线下载。/files、登录和管理页面仍需网络。
+- 本地文件写入和上传任务分属两个 IndexedDB；启动会修复“文件已落盘、任务尚未入队”时中断留下的缺口。冲突和需要人工处理的失败不会被修复逻辑擅自覆盖。
+- “已保存在此设备”不等于“已上传”。不要清除浏览器站点数据或使用会在关闭后销毁存储的隐私模式来保管唯一副本。存储不可用/空间不足会报保存失败，不能把内存里的内容当作可恢复副本。
+- 浏览器强杀、断电或立即确认离开，可能中断尚未完成的本地写入；beforeunload/pagehide 的异步工作无法保证执行完毕。等待保存状态落定，重要工作可另行导出 .fig。此实现没有承诺零毫秒数据丢失。
+- 在编辑器的文件菜单打开“版本历史”；可命名版本、预览、恢复或复制为新页面。恢复前先上传当前内容，上传失败则不执行恢复；恢复创建新的当前修订，原有历史仍保留，协作中的编辑器切换到恢复后的内容。历史保留期受部署策略控制，历史版本不代替独立备份。
+
+## Windows 完整备份与隔离还原
+
+工具：deploy/windows/backup.ps1、restore.ps1 和 backup.source.mjs。构建脚本 deploy/build.mjs 会生成 backup.mjs；单独重建：
+
+~~~powershell
+bun build deploy/windows/backup.source.mjs --target=node --outfile=deploy/windows/backup.mjs
+~~~
+
+当前电脑的运行数据在仓库外，因此必须指定 RuntimeRoot；新机器使用仓库内 Windows 部署时可省略此参数。
+
+~~~powershell
+# 一致性备份：短暂停止 Cloud 写入，数据库和 S3 保持运行；结束或失败后自动重启原 Cloud。
+.\deploy\windows\backup.ps1 -RuntimeRoot E:\IkunArt\open-pencil-backend
+
+# 校验指定备份，不停止服务。
+.\deploy\windows\backup.ps1 -RuntimeRoot E:\IkunArt\open-pencil-backend -VerifyOnly -Destination 'E:\IkunArt\open-pencil-backend\backups\complete-recovery-20261208'
+
+# 非覆盖还原：创建新数据库和新存储桶，拒绝现有目标及原数据库/桶名。
+.\deploy\windows\restore.ps1 -RuntimeRoot E:\IkunArt\open-pencil-backend -Backup 'E:\IkunArt\open-pencil-backend\backups\complete-recovery-20261208' -Database ikund_restore_example -Bucket ikund-restore-example
+~~~
+
+备份包含 PostgreSQL 逻辑转储（账号、权限、团队、页面、协作状态、修订和历史）、整个当前 S3 桶的对象（设计、图片、封面等）、config/、secrets/、桶 CORS 和逐文件 SHA-256 清单。成功标志是 manifest.json 完成写入并再次校验通过；没有成功输出的目录属于未完成备份，不应还原。备份不包含程序二进制、Git 工程和邮件测试收件箱；须另行保留对应代码版本和构建。适用于此 Windows 单实例部署；多实例生产环境需先让所有写入节点/清理任务进入维护状态，不能仅停一个节点。
+
+还原会先校验全部备份文件与转储可读性，再创建新目标、上传并逐个读回校验对象，最后以数据库单事务恢复。不会停止现有平台，也不会改写其配置。失败时新目标可能部分建立，应保留排查或仅清理这次新建的目标；不要通过覆盖现有数据库重试。
+
+生产切换需要单独维护窗口：保留原目标，配置新实例的 DATABASE_URL 指向还原数据库、TOML 的 object_storage.bucket 指向还原桶，使用备份所对应的认证密钥和正确 S3 凭据，再启动同版本 Cloud 验证登录、页面、图片、历史和协作。Windows common.ps1 会注入默认数据库名和存储桶环境变量，正式启动入口也必须同步修改，避免重启后又指回旧库；不要直接把完整旧 secrets/ 覆盖正在使用的新环境。验证完成后再切换入口，可通过恢复旧配置回退。
+
+备份包含账号和服务密钥，必须使用受限权限和可信私密通道保存到另一块磁盘或异地存储；不要提交 GitHub。当前工具提供手动备份、校验和非覆盖还原；定时任务、异地自动复制、加密和告警尚未配置。
+
+本机演练结果：备份路径 E:\IkunArt\open-pencil-backend\backups\complete-recovery-20261208，54 个对象、63 个文件校验通过；还原到独立数据库/桶后，51 个数据库对象引用与校验和一致，独立 Cloud 的原账号登录、3 个设计文件、6 张页面图片与 19 条历史版本均已验证。演练没有覆盖现有数据库或存储桶。
+
+## 阿里云 ECS + OSS 部署规划（2026-12-08）
+
+建议初期由一台 ECS 运行 Cloud Node、同版本 dist-cloud、PostgreSQL 和 HTTPS 反向代理；设计归档、图片、缩略图、历史版本文件、协作快照进入独立的私有 OSS Bucket。数据库保存账号、团队、权限、页面与版本索引、对象引用，以及快照之后的协作增量。浏览器中的本地恢复缓存不替代服务器持久数据。恢复平台需要配套数据库、对象文件及必要密钥，Git 仅迁移工程。
+
+当前已验证的对象存储为本机 SeaweedFS；阿里云 OSS 尚未在本项目实测。正式接入需验证 S3 签名、预签名上传/下载、分片上传、元数据校验、复制/删除及协作快照；兼容差异可能需要适配代码，不应仅更换 endpoint 就宣布上线。按阿里云 S3 兼容文档，OSS 使用虚拟主机寻址，应将 object_storage.force_path_style 设为 false；配置真实地域、Bucket 和浏览器可访问的 HTTPS endpoint。官方说明：https://www.alibabacloud.com/help/en/oss/developer-reference/compatibility-with-amazon-s3 。
+
+Bucket 保持私有，以专用 RAM 凭证供后端签发临时上传/下载链接，凭证由运行环境注入。CORS 允许正式网站 HTTPS origin、实际使用的方法/请求头，并暴露分片上传需要的 ETag 等响应头。不要把本机 127.0.0.1、测试邮箱或 SeaweedFS 凭证复制为公网配置。前后端先使用同一网站域名，配置 HTTPS 和 WebSocket；PostgreSQL 仅内部访问。
+
+现有 deploy/docker/compose.yml 包含本地 SeaweedFS、初始化桶和 Mailpit，且尚未完成真实 Docker 启动验证。生产接 OSS 和正式 SMTP 时需要生成对应生产配置，不能原样套用。小规格 ECS 建议接收在开发机或 Linux 构建环境生成的发布产物，避免在线编译 Rust/WASM。服务器容量需结合实际内存、带宽、协作并发和数据库增长压测，尚无生产容量承诺。正式部署前还需确认服务器系统、内存、地域、域名及带宽单位。
+
+升级时替换程序产物/镜像，保留数据库和 OSS，涉及迁移先备份；备份应异地保存并实测还原。公网正式上线前检查登录、真实邮件、邀请权限、普通/分片上传、图片显示、保存重开、历史恢复、多人协作与撤权。Nuxt UI 大文件网页保存等未通过项目见 FIGMA_COMPATIBILITY_TEST_REPORT.md。

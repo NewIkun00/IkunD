@@ -283,6 +283,10 @@ function cloudServer() {
     client,
     objectFetch,
     saveElsewhere,
+    renameElsewhere(id: string, name: string) {
+      const document = documents.get(id)
+      if (document) document.name = name
+    },
     /** Someone moves the document to Trash, before it was ever saved or after. */
     moveToTrash(id: string) {
       documents.delete(id)
@@ -312,6 +316,42 @@ function adapter(server: ReturnType<typeof cloudServer>) {
 }
 
 describe('Cloud storage adapter', () => {
+  test('autosaves from an already open editor preserve a workbench rename across repeated saves', async () => {
+    const server = cloudServer(),
+      storage = adapter(server),
+      id = crypto.randomUUID()
+    const first = await storage.putDocument(id, new Uint8Array([1]), {
+      name: 'Original',
+      updatedAt: ''
+    })
+    server.renameElsewhere(id, 'From workbench')
+    const second = await storage.putDocument(
+      id,
+      new Uint8Array([2]),
+      { name: 'Original', updatedAt: '' },
+      undefined,
+      { baseRevision: first.revision }
+    )
+    const third = await storage.putDocument(
+      id,
+      new Uint8Array([3]),
+      { name: 'Original', updatedAt: '' },
+      undefined,
+      { baseRevision: second.revision }
+    )
+    expect(await storage.getDocumentMetadata?.(id)).toMatchObject({ name: 'From workbench' })
+    await storage.putDocument(
+      id,
+      new Uint8Array([4]),
+      { name: 'Explicit editor rename', updatedAt: '' },
+      undefined,
+      { baseRevision: third.revision }
+    )
+    expect(await storage.getDocumentMetadata?.(id)).toMatchObject({
+      name: 'Explicit editor rename'
+    })
+  })
+
   test('deletes a document, and counts one already gone as deleted', async () => {
     const storage = adapter(cloudServer())
     const id = crypto.randomUUID()
@@ -505,4 +545,29 @@ describe('Cloud storage adapter', () => {
     server.answerRanges('other')
     await expect(preview()).rejects.toThrow('HTTP 206 (bytes')
   })
+})
+
+test('the persisted file-name baseline protects rename when each upload creates a fresh adapter', async () => {
+  const server = cloudServer(),
+    id = crypto.randomUUID()
+  const first = await adapter(server).putDocument(id, new Uint8Array([1]), {
+    name: 'Original',
+    updatedAt: ''
+  })
+  server.renameElsewhere(id, 'Workbench title')
+  const second = await adapter(server).putDocument(
+    id,
+    new Uint8Array([2]),
+    { name: 'Original', updatedAt: '' },
+    undefined,
+    { baseRevision: first.revision, baseName: 'Original' }
+  )
+  await adapter(server).putDocument(
+    id,
+    new Uint8Array([3]),
+    { name: 'Original', updatedAt: '' },
+    undefined,
+    { baseRevision: second.revision, baseName: 'Original' }
+  )
+  expect(await adapter(server).getDocumentMetadata?.(id)).toMatchObject({ name: 'Workbench title' })
 })

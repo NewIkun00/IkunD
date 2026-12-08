@@ -26,7 +26,9 @@ export type CloudSyncState =
  * first, then an upload in flight, then changes waiting — offline or not — and otherwise saved.
  */
 export function cloudSyncState(
-  meta: Pick<LocalCanvasMeta, 'syncStatus'> | null,
+  meta:
+    | (Pick<LocalCanvasMeta, 'syncStatus'> & Partial<Pick<LocalCanvasMeta, 'lastSyncError'>>)
+    | null,
   uploading: boolean,
   online: boolean
 ): CloudSyncState {
@@ -34,7 +36,10 @@ export function cloudSyncState(
   if (meta?.syncStatus === 'error') return 'error'
   if (meta?.syncStatus === 'trashed') return 'trashed'
   if (uploading) return 'uploading'
-  if (meta?.syncStatus === 'pending') return online ? 'pending' : 'offline'
+  if (meta?.syncStatus === 'pending') {
+    if (!online) return 'offline'
+    return meta.lastSyncError ? 'error' : 'pending'
+  }
   return 'synced'
 }
 
@@ -69,7 +74,9 @@ export function useCloudDocumentStatus(binding: () => StorageDocumentBinding | n
     if (read === reading) meta.value = next
   }
 
-  watch([binding, syncUIState, pendingSyncCount], () => void refresh(), { immediate: true })
+  watch([binding, syncUIState, pendingSyncCount], () => void refresh(), {
+    immediate: true
+  })
   tryOnScopeDispose(
     onStorageWorkspaceEvent((event) => {
       if (event.documentId && event.documentId === binding()?.documentId) void refresh()
@@ -84,7 +91,11 @@ export function useCloudDocumentStatus(binding: () => StorageDocumentBinding | n
     const workspace = cloudConnection(server.id).workspaces.find(
       (candidate) => candidate.id === current.containerId
     )
-    return { serverId: server.id, host: cloudServerHost(server.url), workspace: workspace?.name }
+    return {
+      serverId: server.id,
+      host: cloudServerHost(server.url),
+      workspace: workspace?.name
+    }
   })
 
   const state = computed(() => {

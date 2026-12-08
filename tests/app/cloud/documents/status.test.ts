@@ -20,6 +20,18 @@ describe('Cloud document status', () => {
     expect(cloudSyncState({ syncStatus: 'pending' }, false, false)).toBe('offline')
   })
 
+  test('shows a failed upload while its durable retry waits, without calling it uploaded', () => {
+    expect(cloudSyncState({ syncStatus: 'pending', lastSyncError: '503' }, false, true)).toBe(
+      'error'
+    )
+    expect(cloudSyncState({ syncStatus: 'pending', lastSyncError: '503' }, false, false)).toBe(
+      'offline'
+    )
+    expect(cloudSyncState({ syncStatus: 'pending', lastSyncError: null }, false, true)).toBe(
+      'pending'
+    )
+  })
+
   test('calls everything else saved', () => {
     expect(cloudSyncState({ syncStatus: 'synced' }, false, false)).toBe('synced')
     expect(cloudSyncState(null, false, true)).toBe('synced')

@@ -30,6 +30,7 @@ function services() {
       }
     },
     documents: {
+      duplicate: notUsed,
       thumbnail: async () => null,
       libraries: {
         list: async () => [],

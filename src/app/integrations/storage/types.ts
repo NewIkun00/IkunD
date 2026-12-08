@@ -52,6 +52,8 @@ export type StorageDocumentContent = {
 }
 
 export type StoragePutOptions = {
+  /** The title of the last synchronized local file, to distinguish renames from ordinary saves. */
+  baseName?: string
   /**
    * The revision the local bytes were edited from. A provider that tracks revisions refuses
    * the write with `StorageRevisionConflictError` when the stored revision has moved on.

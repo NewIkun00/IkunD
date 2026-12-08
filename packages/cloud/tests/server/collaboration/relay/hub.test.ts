@@ -6,6 +6,7 @@ import {
   startTestRelay,
   textOfSyncReply,
   textUpdate,
+  waitForRelayState,
   until,
   type RelayTicketOptions
 } from '#cloud-tests/helpers/relay'
@@ -30,13 +31,15 @@ function syncReply(text: string) {
 /** An editor's document, whose edits and sync replies reach the relay as a tab's do. */
 function editing(client: Awaited<ReturnType<typeof join>>, document = new Y.Doc()) {
   const text = document.getText('t')
-  const reply = (stateVector: Uint8Array) =>
+  const reply = async (stateVector: Uint8Array) => {
     client.send({
       type: 'message',
       namespace: COLLAB_ACTIONS.syncReply,
       target: RELAY_SERVER_PEER,
       payload: encodeSyncReply(document, stateVector)
     })
+    await waitForRelayState(client)
+  }
   return {
     document,
     text,
@@ -48,7 +51,7 @@ function editing(client: Awaited<ReturnType<typeof join>>, document = new Y.Doc(
     /** The relay's requests after the one on joining, each for the whole copy. */
     copyRequests: () => client.messages(COLLAB_ACTIONS.syncStep1).slice(1),
     /** Changes the document; the update goes out as a tab sends its edits, one per change. */
-    edit(change: () => void) {
+    async edit(change: () => void) {
       document.once('updateV2', (update: Uint8Array) =>
         client.send({
           type: 'message',
@@ -58,6 +61,7 @@ function editing(client: Awaited<ReturnType<typeof join>>, document = new Y.Doc(
         })
       )
       document.transact(change)
+      await waitForRelayState(client)
     }
   }
 }
@@ -102,6 +106,7 @@ describe('collaboration relay', () => {
       target: RELAY_SERVER_PEER,
       payload: Y.encodeStateVector(new Y.Doc())
     })
+    await until(() => bob.messages(COLLAB_ACTIONS.syncReply).length > 0)
     const [reply] = bob.messages(COLLAB_ACTIONS.syncReply)
     expect(reply?.from).toBe(RELAY_SERVER_PEER)
     expect(textOfSyncReply(reply?.payload ?? new Uint8Array())).toBe('hello')
@@ -138,6 +143,7 @@ describe('collaboration relay', () => {
     })
     const requests = (client: typeof alice) =>
       client.messages(COLLAB_ACTIONS.syncStep1).filter((frame) => frame.from === RELAY_SERVER_PEER)
+    await waitForRelayState(alice)
     expect(requests(alice).map((frame) => [...frame.payload])).toEqual([expect.any(Array), [0]])
     expect(requests(late)).toHaveLength(1)
     expect(requests(viewer)).toEqual([])
@@ -153,7 +159,7 @@ describe('collaboration relay', () => {
 
   test('asks another editor once the one asked for its copy stops answering', async () => {
     const { relay: hub } = startTestRelay({ maximumRoomBytes: 8_192 })
-    const editors = [await join(hub), await join(hub)]
+    const editors = [await join(hub), await join(hub)] as const
     for (const editor of editors) {
       editor.send({
         type: 'message',
@@ -174,6 +180,7 @@ describe('collaboration relay', () => {
         payload: textUpdate(text)
       })
     fill('x'.repeat(6_500))
+    await waitForRelayState(alice)
     expect(copyRequests(alice)).toHaveLength(1)
     // Alice's tab never answers; until her request lapses, nobody else is asked.
     fill('y')
@@ -181,6 +188,7 @@ describe('collaboration relay', () => {
     try {
       setSystemTime(Date.now() + 31_000)
       fill('z')
+      await waitForRelayState(alice)
       expect(copyRequests(bob)).toHaveLength(1)
       expect(copyRequests(alice)).toHaveLength(1)
     } finally {
@@ -192,31 +200,31 @@ describe('collaboration relay', () => {
     const { relay: hub } = startTestRelay({ maximumRoomBytes: 64_000 })
     const alice = await join(hub)
     const { text, edit, answerJoin, answerCopy, copyRequests } = editing(alice)
-    answerJoin()
+    await answerJoin()
 
     // What the room was loaded with may hold deletions, so its first growth asks once.
-    edit(() => text.insert(0, 'a'.repeat(33_000)))
+    await edit(() => text.insert(0, 'a'.repeat(33_000)))
     expect(copyRequests()).toHaveLength(1)
-    answerCopy()
+    await answerCopy()
     // A room that only grows has nothing for a copy to collect.
-    edit(() => text.insert(0, 'b'.repeat(20_000)))
+    await edit(() => text.insert(0, 'b'.repeat(20_000)))
     expect(copyRequests()).toHaveLength(1)
-    edit(() => text.delete(0, 10))
+    await edit(() => text.delete(0, 10))
     expect(copyRequests()).toHaveLength(2)
-    answerCopy()
+    await answerCopy()
     // Under 11 KB from its limit, the room asks again once it grows by half of that.
-    edit(() => {
+    await edit(() => {
       text.insert(0, 'c'.repeat(3_000))
       text.delete(0, 10)
     })
     expect(copyRequests()).toHaveLength(2)
-    edit(() => text.insert(0, 'd'.repeat(3_000)))
+    await edit(() => text.insert(0, 'd'.repeat(3_000)))
     expect(copyRequests()).toHaveLength(3)
-    answerCopy()
+    await answerCopy()
     // Within the least step of its limit, a deletion may be all that still fits, so it asks.
-    edit(() => text.insert(0, 'e'.repeat(4_000)))
+    await edit(() => text.insert(0, 'e'.repeat(4_000)))
     expect(copyRequests()).toHaveLength(3)
-    edit(() => text.delete(0, 4_000))
+    await edit(() => text.delete(0, 4_000))
     expect(copyRequests()).toHaveLength(4)
     expect(alice.closed).toBeNull()
   })
@@ -225,23 +233,23 @@ describe('collaboration relay', () => {
     const { relay: hub } = startTestRelay({ maximumRoomBytes: 64_000 })
     const alice = await join(hub)
     const tab = editing(alice)
-    tab.answerJoin()
-    tab.edit(() => tab.text.insert(0, 'a'.repeat(40_000)))
-    tab.answerCopy()
-    tab.edit(() => {
+    await tab.answerJoin()
+    await tab.edit(() => tab.text.insert(0, 'a'.repeat(40_000)))
+    await tab.answerCopy()
+    await tab.edit(() => {
       tab.text.delete(0, 10)
       tab.text.insert(0, 'z'.repeat(12_500))
     })
     expect(tab.copyRequests()).toHaveLength(2)
-    tab.answerCopy()
+    await tab.answerCopy()
     const asked = tab.copyRequests().length
 
     // The same document opened again replies with every deletion it holds, which the room has.
     const bob = await join(hub)
     const again = editing(bob, tab.document)
-    again.answerJoin()
+    await again.answerJoin()
     // Half the room left below its limit is about 5.7 KB.
-    again.edit(() => again.text.insert(0, 'b'.repeat(6_000)))
+    await again.edit(() => again.text.insert(0, 'b'.repeat(6_000)))
     expect(again.copyRequests()).toHaveLength(0)
     expect(tab.copyRequests()).toHaveLength(asked)
   })
@@ -251,12 +259,12 @@ describe('collaboration relay', () => {
     const alice = await join(hub)
     const bob = await join(hub)
     const [first, second] = [editing(alice), editing(bob)]
-    first.answerJoin()
-    second.answerJoin()
-    first.edit(() => first.text.insert(0, 'a'.repeat(33_000)))
-    first.answerCopy()
+    await first.answerJoin()
+    await second.answerJoin()
+    await first.edit(() => first.text.insert(0, 'a'.repeat(33_000)))
+    await first.answerCopy()
     // Bob's deletion makes the room ask Alice, the editor longest in it, for her copy.
-    second.edit(() => {
+    await second.edit(() => {
       second.text.insert(0, 'z'.repeat(16_000))
       second.text.delete(0, 10)
     })
@@ -289,6 +297,7 @@ describe('collaboration relay', () => {
       target: RELAY_SERVER_PEER,
       payload: Y.encodeStateVector(new Y.Doc())
     })
+    await until(() => bob.messages(COLLAB_ACTIONS.syncReply).length > 0)
     expect(
       textOfSyncReply(bob.messages(COLLAB_ACTIONS.syncReply)[0]?.payload ?? new Uint8Array())
     ).toBe('offline')
@@ -313,6 +322,7 @@ describe('collaboration relay', () => {
       payload: new Uint8Array([1])
     })
 
+    await waitForRelayState(alice)
     for (const peer of [bob, carol]) {
       expect(peer.messages(COLLAB_ACTIONS.yjsUpdate)).toEqual([
         {
@@ -391,6 +401,7 @@ describe('collaboration relay', () => {
       target: RELAY_SERVER_PEER,
       payload: Y.encodeStateVector(new Y.Doc())
     })
+    await until(() => newcomer.messages(COLLAB_ACTIONS.syncReply).length > 0)
     expect(
       textOfSyncReply(newcomer.messages(COLLAB_ACTIONS.syncReply)[0]?.payload ?? new Uint8Array())
     ).toBe('')

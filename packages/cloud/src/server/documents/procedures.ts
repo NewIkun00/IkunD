@@ -47,6 +47,9 @@ export function createDocumentProcedures(service: DocumentService) {
     .use(grantReach(documentTokenRoutes))
     .use(documentErrors)
   return documents.router({
+    duplicate: documents.duplicate.handler(async ({context,input}) => ({
+      document: await service.duplicate(context.actor.userId,input.params.documentId,input.body.name)
+    })),
     thumbnail: documents.thumbnail.handler(async ({ context, input }) => ({
       image: await service.thumbnail(
         context.actor.userId,

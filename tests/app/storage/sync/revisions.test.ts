@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import {
   resetStorageProviderRegistryForTests,
   StorageDocumentInTrashError,
+  StorageUnavailableError,
   StorageProviderRegistry,
   StorageRevisionConflictError,
   type StorageAdapter,
@@ -149,6 +150,24 @@ async function drain() {
 }
 
 describe('storage revisions', () => {
+  test('keeps refused bytes and resets exhausted attempts when the person retries', async () => {
+    const put = provider.adapter.putDocument
+    provider.adapter.putDocument = async () => {
+      throw new StorageUnavailableError('Sign in')
+    }
+    await save('canvas-1', [1, 2])
+    expect((await store.getMeta('canvas-1'))?.syncStatus).toBe('error')
+    expect([...((await store.readFig('canvas-1')) ?? [])]).toEqual([1, 2])
+    const [job] = await getOutbox().list()
+    if (!job) throw new Error('Missing durable retry')
+    await getOutbox().update({ ...job, attempts: 8 })
+    provider.adapter.putDocument = put
+    await resumeStorageSync()
+    await drain()
+    expect((await store.getMeta('canvas-1'))?.syncStatus).toBe('synced')
+    expect(await getOutbox().list()).toHaveLength(0)
+  })
+
   test('uploads each edit on top of the revision the previous upload created', async () => {
     await save('canvas-1', [1])
     await save('canvas-1', [1, 2])
