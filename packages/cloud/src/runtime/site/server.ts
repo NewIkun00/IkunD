@@ -29,6 +29,7 @@ export type SiteFile = {
 /** Reads the built site's file at a URL path, or null when there is none. */
 export type SiteFiles = (path: string, request: Request) => Promise<SiteFile | null>
 
+const LANDING_PAGE = '/pages/landing.html'
 const PORTAL_PAGE = '/pages/cloud.html'
 const EDITOR_PAGE = '/index.html'
 
@@ -147,6 +148,13 @@ export function createCloudServer(
   server.use(preventIndexing(indexingPolicy))
   const { origin } = new URL(publicURL)
   if (site) {
+    // A public product page stays independent of authentication and the editor's heavy boot.
+    // Older site builds without it retain their existing editor root.
+    server.on(['GET', 'HEAD'], '/', sitePageSecurity, async (c, next) => {
+      const page = await site(LANDING_PAGE, c.req.raw)
+      if (!page) return next()
+      return c.body(page.body, 200, PAGE_HEADERS)
+    })
     const pages = CLOUD_PORTAL_PAGE_ROOTS.flatMap((root) => [root, `${root}/*`])
     server.on(['GET', 'HEAD'], pages, sitePageSecurity, async (c) => {
       const page = await site(PORTAL_PAGE, c.req.raw)

@@ -1,11 +1,19 @@
 # IkunD 当前进度
 
-更新：2026-12-08（Asia/Shanghai）。这是换电脑和后续开发的接续记录。
+更新：2026-12-09（Asia/Shanghai）。这是换电脑和后续开发的接续记录。
 
 
 
 
 
+
+## 2026-12-09：Windows Server 与 OSS 部署包
+
+- 根据 Windows Server 2025 x64、ikundata.top:4096 和北京两个 OSS 桶准备独立发布包。新增 deploy/windows-server/ 配置／启停／存储验证／管理员／开机任务／数据库转储脚本及打包工具；目标主机无需源码编译。发布包包含前后端与 Node、PostgreSQL、Caddy；Caddy 官方归档已核对官方 SHA-256。
+- 北京 data 桶使用私有对象存储；static 桶只放公共 assets/brand/，前端 HTML 与会话、API、WebSocket 仍在服务器。OSS 静态资源通过同源代理提供，未实现跨域独立整站，不承诺绕过服务器带宽。
+- 最终产物保存在 E:/IkunArt/releases/IkunD-20261209-windows-4096/，Windows ZIP 约 121 MiB、OSS ZIP 约 16 MiB，提供 SHA-256 与中文说明。ZIP 清单全部文件及本机/测试凭证扫描通过，不含业务数据、日志、备份或密钥。
+- 隔离实例验收通过：新数据库迁移、存储访问/CORS/签名/分片/复制/清理、浏览器注册与 SMTP 验证、登录、编辑、协作连接、上传、刷新恢复、工作台、重启、转储和管理员授权。随后删除专用测试桶及 8 个测试对象、6 封测试邮件和测试实例，原平台 /ready 仍 200。
+- 实际 ECS、DNS、80/4096 安全组、自动证书、阿里云 RAM/签名/CORS 和真实 SMTP 尚待部署时验证；SYSTEM 开机任务未在目标服务器验收。用户凭证由服务器上的交互脚本输入，不通过聊天传递。最新源码和已知 Figma 限制随说明保留，本轮未提交或推送新增文件。
 
 ## 2026-12-08：工程提交与部署接续
 
@@ -259,3 +267,31 @@
 ## Git 不包含的数据
 
 真实账号密码、认证密钥、数据库、对象存储中的画板及修订、Mailpit 邮件、node_modules、工具二进制、缓存、日志和构建输出均不入库。克隆仓库会得到工程和部署方法，不会得到旧机器的账号或画板；数据迁移见 DEPLOYMENT.md。
+
+### Windows/OSS 联调跟进：403 与探针清理
+
+- 用户实际检查出现 403 Unknown 及 MissingArgument。已按官方 AWS SDK 文档修正私有 data 桶默认服务地址为 https://s3.oss-cn-beijing.aliyuncs.com，并新增保留凭证及数据的 Repair-Oss.ps1。
+- 改进探针使用真实应用元数据、原始 XML 安全诊断及仅成功写入对象的单个删除；避免 HeadBucket 额外权限和批量删除 Content-MD5 兼容性干扰。本地成功/403 路径和修复脚本测试通过，真实原因尚需新日志确认。
+- 提供 E:/IkunArt/releases/IkunD-OSS-Fix-20261209.zip 小补丁；未连接用户 ECS 或获取密钥。本轮未提交 Git。
+
+### 注册验证邮件诊断工具
+
+- 用户反馈注册收不到验证邮件，尚未读取真实服务器队列，不能判定为 SMTP 密码问题。新增 Check-Mail.ps1 和 mail-check.source.mjs：只做 SMTP 连接/TLS/认证验证，不发送消息；只读查询最近注册验证邮件状态，不输出密码、加密正文或验证链接。
+- 本地模拟 SMTP 认证成功和失败均通过，并确认无 MAIL/RCPT/DATA 发信命令、密码不出现在输出。提供 E:/IkunArt/releases/IkunD-Mail-Check-20261209.zip，由用户在 Windows 服务器运行后提供安全诊断结果。compiled mail-check.mjs 已忽略；未连接实际邮箱或自动发送邮件。
+
+## 2026-12-09：产品官网首页
+
+- 新增 pages/landing.html 与 pages/website/ 样式。Cloud 根地址显示无需登录的独立轻量官网，介绍设计／项目／协作／权限／保存／导入能力、使用流程、自部署与存储方式，带 FAQ、GitHub 与进入编辑器入口。未添加不实用户规模、价格、无限免费托管或完全 Figma 兼容的宣传。
+- 官网全部“进入编辑器”指向 /files，现有鉴权决定进入登录或工作台。已有 /documents、/share、/admin 路由不变；旧站点缺少 landing 页面时保留原有根路径回退。Windows 配置生成器不再把 / 重定向到 /files，更新脚本只移除其原先生成的对应规则。
+- Cloud Service Worker 的官网根导航优先 NetworkOnly，并禁用根目录 index 别名；设计页面的离线编辑与独立编辑器根页面行为保留。旧标签页仍需先保存并正常接受更新，不强制重载或清理本地草稿。
+- 20 项服务器／缓存路由测试、Cloud 类型、Service Worker 类型、测试类型、相关 lint 与前后端生产构建通过；隔离只读站点中 9 项浏览器检查通过，包含匿名与已登录入口、手机无横向溢出、FAQ／锚点及安装 SW 后根页面，未捕获 JS 异常。桌面／手机截图和结果在 scratch/website-qa/。
+- 更新包：E:/IkunArt/releases/IkunD-Website-20261209/IkunD-Website-Windows-Update.zip（约 18.5 MiB）与 IkunD-Website-OSS.zip（约 15.6 MiB），附官网更新说明。先上传 OSS 资源并保留旧文件，再在维护窗口运行 Install-Website.ps1。安装脚本语法和路径／清单已检查，未在目标服务器执行。
+- 自动审批拒绝运行 scratch/deploy-six.ps1 替换本机运行实例：该操作包含备份、停止、目录替换及重启，本次授权为开发首页。没有绕过拒绝，未替换本机或公网服务；独立只读预览用于验证。本轮没有 Git 提交或推送。
+
+### 2026-12-09：官网已更新至本机运行服务
+
+- 用户明确授权短暂停服更新后，已将经过 SHA-256 清单验证的官网更新包安装至 E:/IkunArt/open-pencil-backend/app/server 与 app/site。仅重启本机 Cloud 平台进程；数据库和对象存储继续运行，没有执行数据库还原、业务对象删除或重建。
+- 更新前创建并通过 pg_restore -l 检查数据库归档，旧 server/site 整体保留在 E:\IkunArt\open-pencil-backend\backups\website-20261209-134450。保留旧哈希静态资源，兼容尚未刷新的浏览器标签。
+- 首次站点目录重命名被 Windows 临时拒绝，自动回退并恢复原服务；确认目录可重命名后增加有限重试，再次更新成功。
+- 本机 http://127.0.0.1:18787/ 为官网，/files 为平台入口。9 项真实运行实例浏览器检查全部通过，含匿名／已登录入口、移动布局、FAQ／导航、安装 Service Worker 后根页面，未捕获 JS 异常。/health、/ready、/ 均返回 200。验证结果及截图在 scratch/website-local-qa/。
+- 此次只更新本机，不涉及 ikundata.top 的云服务器或阿里云 OSS；未提交或推送 Git。

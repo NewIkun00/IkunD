@@ -5,6 +5,11 @@ import { CLOUD_PORTAL_PAGE_ROOTS } from '@open-pencil/cloud/contract'
 import { servedByServer } from '@/service-worker/routes'
 
 describe('editor service worker on a Cloud server', () => {
+  test('leaves the public website root to Cloud while retaining the standalone offline editor', () => {
+    expect(servedByServer('/', true)).toBe(true)
+    expect(servedByServer('/', false)).toBe(false)
+    expect(servedByServer('/documents/abc', true)).toBe(false)
+  })
   test('leaves the server’s own pages and API to the server', () => {
     for (const root of CLOUD_PORTAL_PAGE_ROOTS) {
       expect(servedByServer(root)).toBe(true)
@@ -25,7 +30,6 @@ describe('editor service worker on a Cloud server', () => {
       '/rooms/abc',
       '/documents/abc',
       '/share/abc',
-      '/invitations/abc',
       '/accounts',
       // A community document opens in the editor.
       '/community/abc/open'

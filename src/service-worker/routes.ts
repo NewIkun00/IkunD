@@ -9,6 +9,10 @@ const SERVER_PATH_ROOTS = ['/api/', '/.well-known/', '/oauth/']
  * callbacks. The service worker leaves these to the network and serves the editor everywhere
  * else, offline too.
  */
-export function servedByServer(path: string): boolean {
-  return isCloudPortalPage(path) || SERVER_PATH_ROOTS.some((root) => path.startsWith(root))
+export function servedByServer(path: string, cloudSite = false): boolean {
+  return (
+    (cloudSite && path === '/') ||
+    isCloudPortalPage(path) ||
+    SERVER_PATH_ROOTS.some((root) => path.startsWith(root))
+  )
 }

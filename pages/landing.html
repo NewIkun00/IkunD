@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="IkunD 是一款开源的在线设计协作平台。在浏览器中创建设计、管理项目，与团队一起把想法变成作品。支持自行部署与自有对象存储。"
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <title>IkunD · 让好设计，一起发生</title>
+    <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./website/base.css" />
+    <link rel="stylesheet" href="./website/preview.css" />
+    <link rel="stylesheet" href="./website/sections.css" />
+    <link rel="stylesheet" href="./website/responsive.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">跳到正文</a>
+    <header>
+      <nav class="nav wrap" aria-label="主导航">
+        <a class="logo" href="/" aria-label="IkunD 官网"
+          ><img src="/brand/mark.svg" alt="" width="30" height="34" />IkunD</a
+        >
+        <div class="nav-links">
+          <a href="#features">产品功能</a><a href="#workflow">如何开始</a
+          ><a href="#deployment">开放与部署</a>
+        </div>
+        <div class="nav-actions">
+          <a href="https://github.com/NewIkun00/IkunD" target="_blank" rel="noopener noreferrer"
+            >GitHub ↗</a
+          ><a class="button primary" href="/files">进入编辑器 <span aria-hidden="true">↗</span></a>
+        </div>
+      </nav>
+    </header>
+    <main id="main">
+      <section class="hero">
+        <div class="wrap">
+          <div class="eyebrow"><i aria-hidden="true"></i>开源 · 在线设计 · 团队协作</div>
+          <h1>让好设计，<span>一起发生。</span></h1>
+          <p class="intro">
+            从一个想法，到一份完整作品。<br />在浏览器中自由创作、整理项目，与团队一起推进每一个细节。
+          </p>
+          <div class="hero-actions">
+            <a class="button primary" href="/files"
+              >进入编辑器 <span class="arrow" aria-hidden="true">↗</span></a
+            ><a
+              class="button secondary"
+              href="https://github.com/NewIkun00/IkunD"
+              target="_blank"
+              rel="noopener noreferrer"
+              >查看开源代码 <span aria-hidden="true">↗</span></a
+            >
+          </div>
+          <p class="hero-note">浏览器直接使用 · 开源版本可自行部署</p>
+          <div
+            class="preview-shell"
+            role="img"
+            aria-label="IkunD 设计编辑器示意：左侧图层、中间设计画布、右侧属性面板，多位成员参与协作"
+          >
+            <div class="editor" aria-hidden="true">
+              <div class="editor-top">
+                <div class="dots"><b></b><b></b><b></b></div>
+                <span class="doc-title">Brand exploration</span><span>／ 设计探索</span>
+                <div class="people">
+                  <span class="avatar">IK</span><span class="avatar pink">LY</span
+                  ><span class="avatar green">CH</span>
+                </div>
+                <span class="share">分享</span>
+              </div>
+              <div class="editor-body">
+                <div class="layers">
+                  <div class="side-title">页面 <span>＋</span></div>
+                  <div class="layer selected">▧ 概念探索</div>
+                  <div class="layer">▧ 设计规范</div>
+                  <div class="side-divider"></div>
+                  <div class="side-title">图层 <span>⌕</span></div>
+                  <div class="layer">⌄ ▧ Landing page</div>
+                  <div class="layer indent"><span class="mini-shape"></span> Navigation</div>
+                  <div class="layer indent">T Headline</div>
+                  <div class="layer indent selected">◇ Visual exploration</div>
+                  <div class="layer indent">T Description</div>
+                  <div class="layer">⌄ ▧ Mobile</div>
+                  <div class="layer indent subtle">◇ Brand elements</div>
+                </div>
+                <div class="canvas">
+                  <div class="artboard selected">
+                    <span class="board-label">Landing page · 01</span><i class="corner tl"></i
+                    ><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+                    <div class="board-nav">FORM &amp; FEEL <span>↗</span></div>
+                    <div class="board-title">
+                      让灵感<br />自然生长。<small>A little space for your next big idea.</small>
+                    </div>
+                    <div class="sculpture">
+                      <i class="orb"></i><i class="stem"></i><i class="petal"></i>
+                    </div>
+                    <div class="board-bottom">
+                      <span class="board-tag">Explore more ↗</span><span>01 / 03</span>
+                    </div>
+                  </div>
+                  <div class="artboard dark">
+                    <span class="board-label">Mobile · 02</span>
+                    <div class="board-nav">FORM &amp; FEEL <span>☰</span></div>
+                    <div class="board-title">
+                      Make room<br />for ideas.<small>Start something beautiful.</small>
+                    </div>
+                    <div class="sculpture"><i class="orb"></i><i class="petal"></i></div>
+                    <div class="board-bottom">Explore more ↗</div>
+                  </div>
+                  <div class="cursor">➤<span>Lin 正在编辑</span></div>
+                </div>
+                <div class="inspector">
+                  <div class="tabs"><span>设计</span><span>代码</span></div>
+                  <div class="prop-heading">布局</div>
+                  <div class="property"><span>X　120</span><span>Y　80</span></div>
+                  <div class="property"><span>W　1440</span><span>H　960</span></div>
+                  <div class="prop-heading">外观</div>
+                  <div class="property"><span>◌　100%</span><span>⌜　0</span></div>
+                  <div class="side-divider"></div>
+                  <div class="prop-heading">填充　＋</div>
+                  <span class="swatch"></span> F5F3EE <span>　100%</span>
+                  <div class="side-divider"></div>
+                  <div class="prop-heading">描边　＋</div>
+                  <div class="side-divider"></div>
+                  <div class="prop-heading">导出　＋</div>
+                </div>
+              </div>
+            </div>
+            <div class="preview-caption">设计编辑器界面示意</div>
+          </div>
+          <div class="benefits">
+            <span>无需安装客户端</span><span>团队与页面权限</span><span>开放的部署选择</span>
+          </div>
+        </div>
+      </section>
+      <section id="features" class="content wrap">
+        <div class="section-head">
+          <div>
+            <p class="section-label">DESIGN, TOGETHER</p>
+            <h2>创作需要的工具，<br />在同一个空间里。</h2>
+          </div>
+          <p>从画布上的第一个形状，到团队共同完成的设计。让创作、组织和协作自然连接。</p>
+        </div>
+        <div class="feature-grid">
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="4" y="4" width="16" height="16" rx="3" />
+                <path d="m8 16 4-8 4 8m-6-3h4" />
+              </svg>
+            </div>
+            <h3>自由表达你的想法</h3>
+            <p>图形、文字、图片与矢量编辑，在熟悉的画布上构建界面和视觉作品。</p>
+          </article>
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"
+                />
+                <path d="M3 10h18" />
+              </svg>
+            </div>
+            <h3>让项目井然有序</h3>
+            <p>以团队和项目整理设计页面，用真实内容预览快速找到需要继续的作品。</p>
+          </article>
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="9" cy="8" r="3" />
+                <path d="M3 20v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v2" />
+              </svg>
+            </div>
+            <h3>和团队一起推进</h3>
+            <p>邀请伙伴参与同一个团队或指定页面，共享设计进展，一起完成每个细节。</p>
+          </article>
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="5" y="10" width="14" height="11" rx="2" />
+                <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2" />
+              </svg>
+            </div>
+            <h3>合适的人，合适的权限</h3>
+            <p>编辑、开发、只读权限各有分工。可以邀请整个团队，也可以只分享一个页面。</p>
+          </article>
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v6l4 2" />
+              </svg>
+            </div>
+            <h3>为创作保留退路</h3>
+            <p>保存状态、历史版本与回收站，让修改有迹可循。遇到网络中断也有本地恢复保护。</p>
+          </article>
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M8 12h8m-3-3 3 3-3 3"
+                />
+              </svg>
+            </div>
+            <h3>接续已有的设计</h3>
+            <p>
+              支持导入 .fig 文件，继续探索与编辑。复杂组件和字体兼容性持续完善，迁移前建议验证。
+            </p>
+          </article>
+        </div>
+        <div class="collab-strip">
+          <div>
+            <p class="section-label">A SHARED SPACE</p>
+            <h3>从“发你一份”，<br />到“一起完成”。</h3>
+            <p>
+              把页面分享给合适的伙伴。设计师继续创作，开发者查看实现所需的信息，其他成员随时了解进展。
+            </p>
+          </div>
+          <div class="access-list" aria-label="团队权限示意">
+            <div class="access-row">
+              <span class="avatar">IK</span><span>我 · 项目负责人</span
+              ><span class="role">所有者</span>
+            </div>
+            <div class="access-row">
+              <span class="avatar pink">LY</span><span>设计伙伴</span
+              ><span class="role">可以编辑</span>
+            </div>
+            <div class="access-row">
+              <span class="avatar green">CH</span><span>开发伙伴</span
+              ><span class="role">开发权限</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="workflow" class="content wrap">
+        <div class="section-head">
+          <div>
+            <p class="section-label">LESS SETUP, MORE MAKING</p>
+            <h2>打开浏览器，开始下一份作品。</h2>
+          </div>
+        </div>
+        <div class="steps">
+          <article>
+            <div class="step-number">01 / 进入你的空间</div>
+            <h3>登录或注册账号</h3>
+            <p>进入平台工作台，集中管理你的团队、项目和设计页面。</p>
+          </article>
+          <article>
+            <div class="step-number">02 / 从想法开始</div>
+            <h3>新建页面，或导入设计</h3>
+            <p>从空白画布出发，也可以接续已有的设计文件，开始编辑。</p>
+          </article>
+          <article>
+            <div class="step-number">03 / 和伙伴一起</div>
+            <h3>分享页面，邀请协作</h3>
+            <p>设置成员权限，让团队在同一个设计空间内继续推进。</p>
+          </article>
+        </div>
+      </section>
+      <section id="deployment" class="content wrap">
+        <div class="section-head">
+          <div>
+            <p class="section-label">OPEN BY DESIGN</p>
+            <h2>工具开放，选择也开放。</h2>
+          </div>
+          <p>从直接使用平台，到自行部署服务。选择适合自己的工作方式，也保留对数据的掌控。</p>
+        </div>
+        <div class="feature-grid deployments">
+          <article class="card deploy featured">
+            <span class="tag">快速开始</span>
+            <h3>使用在线平台</h3>
+            <p>登录即可进入工作台，让设计、项目管理与团队协作在浏览器中连接起来。</p>
+            <a href="/files">进入编辑器 <span aria-hidden="true">↗</span></a>
+          </article>
+          <article class="card deploy">
+            <span class="tag">自由部署</span>
+            <h3>运行在自己的环境</h3>
+            <p>获取开源代码，自行部署前端、后端与数据库，由你决定运行环境和维护方式。</p>
+            <a
+              href="https://github.com/NewIkun00/IkunD/blob/main/DEPLOYMENT.md"
+              target="_blank"
+              rel="noopener noreferrer"
+              >阅读部署说明 <span aria-hidden="true">↗</span></a
+            >
+          </article>
+          <article class="card deploy">
+            <span class="tag">自有存储</span>
+            <h3>数据由你管理</h3>
+            <p>自行部署时连接自己的对象存储，管理设计文件、图片及备份，按需求规划数据保存。</p>
+            <a href="https://github.com/NewIkun00/IkunD" target="_blank" rel="noopener noreferrer"
+              >了解开源项目 <span aria-hidden="true">↗</span></a
+            >
+          </article>
+        </div>
+      </section>
+      <section id="faq" class="content wrap faq">
+        <div>
+          <p class="section-label">GOOD TO KNOW</p>
+          <h2>开始之前，<br />你可能想了解。</h2>
+        </div>
+        <div>
+          <details open>
+            <summary>需要下载安装软件吗？</summary>
+            <p>使用在线平台只需要浏览器。点击“进入编辑器”，登录后即可打开工作台并创建设计页面。</p>
+          </details>
+          <details>
+            <summary>可以免费使用和自行部署吗？</summary>
+            <p>
+              IkunD
+              的开源版本可自行部署使用，基础设施和维护由部署方承担。在线托管的资源额度及服务规则以平台实际说明为准。
+            </p>
+          </details>
+          <details>
+            <summary>可以邀请别人一起设计吗？</summary>
+            <p>
+              可以。你可以邀请成员加入团队，或只分享某一个页面，并按需要授予编辑、开发或只读权限。
+            </p>
+          </details>
+          <details>
+            <summary>能直接接续 Figma 项目吗？</summary>
+            <p>
+              支持导入 .fig
+              文件。不同项目中的复杂组件、字体和部分特性可能存在差异，建议使用文件副本验证效果，再进行正式迁移。
+            </p>
+          </details>
+        </div>
+      </section>
+      <section class="closing wrap">
+        <h2>下一个好想法，从这里开始。</h2>
+        <p>给灵感一块画布，也给伙伴一个一起创作的空间。</p>
+        <a class="button primary" href="/files"
+          >进入编辑器 <span class="arrow" aria-hidden="true">↗</span></a
+        >
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">
+        <div class="footer-row">
+          <a class="logo" href="/"
+            ><img src="/brand/mark.svg" width="23" height="26" alt="" />IkunD</a
+          >
+          <div class="footer-links">
+            <a href="#features">产品功能</a><a href="#faq">常见问题</a
+            ><a href="https://github.com/NewIkun00/IkunD" target="_blank" rel="noopener noreferrer"
+              >GitHub ↗</a
+            ><a href="/files">进入平台</a>
+          </div>
+        </div>
+        <div class="credit">
+          IkunD · 开源在线设计协作平台。基于
+          <a
+            href="https://github.com/open-pencil/open-pencil"
+            target="_blank"
+            rel="noopener noreferrer"
+            >OpenPencil</a
+          >
+          构建。
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

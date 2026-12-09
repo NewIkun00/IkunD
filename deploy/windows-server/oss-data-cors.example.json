@@ -1,0 +1,9 @@
+{
+  "CORSRules": [{
+    "AllowedOrigins": ["https://ikundata.top:4096"],
+    "AllowedMethods": ["GET", "HEAD", "PUT", "POST", "DELETE"],
+    "AllowedHeaders": ["*"],
+    "ExposeHeaders": ["ETag", "Content-Length", "Content-Range", "x-amz-meta-sha256", "x-oss-meta-sha256"],
+    "MaxAgeSeconds": 300
+  }]
+}

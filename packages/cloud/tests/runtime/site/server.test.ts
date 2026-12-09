@@ -51,6 +51,40 @@ describe('Cloud server', () => {
     expect(await (await request('/welcome')).text()).toContain('Portal')
   })
 
+  test('serves an available public landing page without asking the API for a session', async () => {
+    let apiCalls = 0
+    const landing = createCloudServer(
+      {
+        fetch: () => {
+          apiCalls++
+          return new Response(null, { status: 404 })
+        }
+      },
+      {
+        site: async (path, request) =>
+          path === '/pages/landing.html'
+            ? {
+                body: new TextEncoder().encode('<main><a href="/files">Start designing</a></main>'),
+                type: 'text/html'
+              }
+            : site(path, request),
+        indexingPolicy: 'deny',
+        publicURL: 'https://cloud.example'
+      }
+    )
+    for (const headers of [new Headers(), new Headers({ Cookie: 'session=existing' })]) {
+      const page = await landing.request('https://cloud.example/', { headers })
+      expect(page.status).toBe(200)
+      expect(await page.text()).toContain('href="/files"')
+      expect(page.headers.get('Cache-Control')).toBe('no-cache')
+      expect(policy(page)).toContain("frame-ancestors 'none'")
+    }
+    const head = await landing.request('https://cloud.example/', { method: 'HEAD' })
+    expect(head.status).toBe(200)
+    expect(await head.text()).toBe('')
+    expect(apiCalls).toBe(0)
+  })
+
   test('serves the editor at the root and at any other page, never framed', async () => {
     for (const path of ['/', '/demo', '/documents/abc', '/share/abc']) {
       const page = await navigate(path)

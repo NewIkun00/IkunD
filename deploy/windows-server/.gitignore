@@ -1,0 +1,10 @@
+app/
+tools/
+secrets/
+data/
+logs/
+run/
+config/
+manifest.json
+storage-check.mjs
+mail-check.mjs

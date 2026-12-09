@@ -180,3 +180,37 @@ Bucket 保持私有，以专用 RAM 凭证供后端签发临时上传/下载链�
 现有 deploy/docker/compose.yml 包含本地 SeaweedFS、初始化桶和 Mailpit，且尚未完成真实 Docker 启动验证。生产接 OSS 和正式 SMTP 时需要生成对应生产配置，不能原样套用。小规格 ECS 建议接收在开发机或 Linux 构建环境生成的发布产物，避免在线编译 Rust/WASM。服务器容量需结合实际内存、带宽、协作并发和数据库增长压测，尚无生产容量承诺。正式部署前还需确认服务器系统、内存、地域、域名及带宽单位。
 
 升级时替换程序产物/镜像，保留数据库和 OSS，涉及迁移先备份；备份应异地保存并实测还原。公网正式上线前检查登录、真实邮件、邀请权限、普通/分片上传、图片显示、保存重开、历史恢复、多人协作与撤权。Nuxt UI 大文件网页保存等未通过项目见 FIGMA_COMPATIBILITY_TEST_REPORT.md。
+
+## Windows Server 2025 + 北京 OSS 发布包（2026-12-09）
+
+新增 deploy/windows-server/，用于已构建产物的 Windows x64 便携部署，不需要目标服务器安装 Git、Bun、Rust 或 Docker。Configure-Ikundata.ps1 预设 https://ikundata.top:4096、cn-beijing、ikund-data-prod 和 ikund-static-prod；配置时在目标服务器输入 RAM/SMTP 凭证，生成独立数据库和认证密钥。Node、PostgreSQL 与 Caddy 运行环境随发布包提供，模板和工具说明见该目录 README.md。
+
+公共网站入口 4096，80 用于证书验证与跳转；Node 18787 和 PostgreSQL 54329 仅环回监听。OSS 静态包仅上传 upload/ 内的 assets/ 与 brand/；HTML、账号路由、API、WebSocket 留在 Windows。当前静态资源通过同源 Caddy 反代，不绕过 ECS 带宽上限。data 桶私有且无需绑定自定义域名，使用 oss-cn-beijing.aliyuncs.com；static 桶单独公共读。对象存储在目标环境必须先通过 Check-Storage.ps1，再做正式上传、保存和浏览器验收。
+
+本机产物：E:/IkunArt/releases/IkunD-20261209-windows-4096/IkunD-Windows-Server.zip（约 121 MiB）及 IkunD-OSS-Static.zip（约 16 MiB），同目录提供 SHA-256 和中文部署说明。包不包含已有业务数据和访问密钥。详细验证见随包 VALIDATION.md；本地隔离 PostgreSQL、S3 探针、Chromium 注册/保存/刷新、停止重启与转储通过，真实阿里云和目标 ECS 尚未远程部署。源脚本在本轮没有提交／推送。
+
+### 2026-12-09：阿里云 OSS 联调修正
+
+用户首次在真实 OSS 检查中遇到 403 Unknown 和清理 MissingArgument。修正 deploy/windows-server/Configure-Ikundata.ps1 使用官方 AWS SDK 对应的 S3 endpoint https://s3.oss-cn-beijing.aliyuncs.com，公共静态资源域名不变。提供 Repair-Oss.ps1 仅备份并修复已确认北京 data 桶的 endpoint，不重置凭证、邮件、数据库或业务对象。
+
+探针去掉无必要的 HeadBucket 前置权限要求，使用应用实际的 openpencil-sha256 元数据和 Base64 SHA-256；先签名 PUT，失败时输出经脱敏的 OSS XML Code/Message/RequestId/EC。只清理成功创建的随机探针对象，使用 DeleteObject 避免批量删除的 Content-MD5 要求。真实 403 的最终原因仍需新的错误码确认，不能直接归因于用户密钥或权限。
+
+补丁路径 E:/IkunArt/releases/IkunD-OSS-Fix-20261209.zip，附操作说明和 SHA256SUMS.txt。本地完整探针、403 脱敏/不误清理、配置修复备份及幂等测试通过，仍未使用用户真实凭证联调。
+
+## 官网首页更新（2026-12-09）
+
+Cloud 构建新增 pages/landing.html，后端根地址返回官网；/files 仍是平台工作台入口，/admin 仍是管理后台。前端新增的 assets/landing-*.css 需要与同版本前端一同发布到 static 桶；HTML 保留在服务器，不用配置 OSS 静态首页。官网本身不载入编辑器与 WebAssembly。
+
+Windows 既有配置中的 @home path / + redir @home /files 302 会挡住官网，需要移除。新配置生成器已不再生成该跳转；既有部署可用 deploy/windows-server/website-update/Install-Website.ps1 在维护窗口校验文件、暂存、备份旧程序和 Caddyfile、停止并更新，再检查首页。该脚本不会替换 secrets/data 或删除业务对象，无数据库迁移，失败时尝试回退程序与代理配置。执行前仍应保存编辑内容、备份数据库并保留配套对象与密钥。
+
+发布包位于本机 E:/IkunArt/releases/IkunD-Website-20261209/，使用顺序见其中 官网更新说明.md：先上传 OSS ZIP 的 upload/assets、upload/brand 至静态桶根并保留旧哈希资源，再解压 Windows 更新 ZIP 至 C:\IkunD-Website-Update 并运行 Install-Website.ps1 -RuntimeRoot C:\IkunD。旧浏览器在安全保存后接受新版本更新，必要时关闭全部站点标签再打开；不要为更新直接清空 IndexedDB。
+
+本轮只完成构建和隔离浏览器验证，自动审批拒绝直接停服替换本机运行实例，没有实际执行安装器或部署公网。目标 Windows Server 上的安装、证书、OSS 资源与现有业务的验收仍由维护窗口完成。
+
+### 2026-12-09：官网已更新至本机运行服务
+
+- 用户明确授权短暂停服更新后，已将经过 SHA-256 清单验证的官网更新包安装至 E:/IkunArt/open-pencil-backend/app/server 与 app/site。仅重启本机 Cloud 平台进程；数据库和对象存储继续运行，没有执行数据库还原、业务对象删除或重建。
+- 更新前创建并通过 pg_restore -l 检查数据库归档，旧 server/site 整体保留在 E:\IkunArt\open-pencil-backend\backups\website-20261209-134450。保留旧哈希静态资源，兼容尚未刷新的浏览器标签。
+- 首次站点目录重命名被 Windows 临时拒绝，自动回退并恢复原服务；确认目录可重命名后增加有限重试，再次更新成功。
+- 本机 http://127.0.0.1:18787/ 为官网，/files 为平台入口。9 项真实运行实例浏览器检查全部通过，含匿名／已登录入口、移动布局、FAQ／导航、安装 Service Worker 后根页面，未捕获 JS 异常。/health、/ready、/ 均返回 200。验证结果及截图在 scratch/website-local-qa/。
+- 此次只更新本机，不涉及 ikundata.top 的云服务器或阿里云 OSS；未提交或推送 Git。
